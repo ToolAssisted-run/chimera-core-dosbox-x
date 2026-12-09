@@ -7,8 +7,10 @@
 # (docs/PLAN.md, M3).
 #
 # The curated source list descends from the author's BizHawk
-# waterbox/dosbox/Makefile, extended where upstream v2026.08.02 needs it
-# (SDL_sound decoders, libchdr modules, new builtins). It compiles the
+# waterbox/dosbox/Makefile, extended where upstream needs it (SDL_sound
+# decoders, libchdr modules, new builtins; for v2026.12.01 the disk image
+# types bios_disk.cpp was split into, the INT 13h handler, the new FPU files
+# and the new sound and S3 3D cards). It compiles the
 # SUBMODULE tree with patches/ overlaid onto it (full-file copies, re-run at
 # every reconfigure), so quote-includes of patched headers resolve for
 # unpatched sources too.
@@ -49,6 +51,7 @@ inc = include_directories(
   'extern/dosbox-x',
   'extern/dosbox-x/include',
   'extern/dosbox-x/src',
+  'extern/dosbox-x/src/cpu',
   'extern/vendored/sdlnet',
   'extern/dosbox-x/src/hardware/snd_pc98/sound',
   'extern/dosbox-x/src/aviwriter',
@@ -84,6 +87,7 @@ dosbox_sources = files(
   'extern/dosbox-x/src/dos/dos.cpp',
   'extern/dosbox-x/src/dos/cdrom_ioctl_win32.cpp',
   'extern/dosbox-x/src/dos/dos_misc.cpp',
+  'extern/dosbox-x/src/dos/dos_utf8names.cpp',
   'extern/dosbox-x/src/dos/dos_programs.cpp',
   'extern/dosbox-x/src/dos/dos_tables.cpp',
   'extern/dosbox-x/src/dos/drive_overlay.cpp',
@@ -146,6 +150,14 @@ dosbox_sources = files(
   'extern/dosbox-x/src/ints/int10_misc.cpp',
   'extern/dosbox-x/src/ints/xms.cpp',
   'extern/dosbox-x/src/ints/bios_disk.cpp',
+  'extern/dosbox-x/src/ints/bios_int13.cpp',
+  'extern/dosbox-x/src/ints/imagedisk_d88.cpp',
+  'extern/dosbox-x/src/ints/imagedisk_emptydrive.cpp',
+  'extern/dosbox-x/src/ints/imagedisk_int13.cpp',
+  'extern/dosbox-x/src/ints/imagedisk_msdosblockdev.cpp',
+  'extern/dosbox-x/src/ints/imagedisk_nfd.cpp',
+  'extern/dosbox-x/src/ints/imagedisk_teledisk.cpp',
+  'extern/dosbox-x/src/ints/imagedisk_vfd.cpp',
   'extern/dosbox-x/src/ints/qcow2_disk.cpp',
   'extern/dosbox-x/src/ints/pc98_lio.cpp',
   'extern/dosbox-x/src/ints/int10_memory.cpp',
@@ -238,6 +250,7 @@ dosbox_sources = files(
   'extern/dosbox-x/src/hardware/serialport/nullmodem.cpp',
   'extern/dosbox-x/src/hardware/pci_bus.cpp',
   'extern/dosbox-x/src/hardware/vga_s3.cpp',
+  'extern/dosbox-x/src/hardware/vga_s3d.cpp',
   'extern/dosbox-x/src/hardware/hardopl.cpp',
   'extern/dosbox-x/src/hardware/glide.cpp',
   'extern/dosbox-x/src/hardware/mpu401.cpp',
@@ -246,6 +259,10 @@ dosbox_sources = files(
   'extern/dosbox-x/src/hardware/keyboard.cpp',
   'extern/dosbox-x/src/hardware/vga_pc98_gdc.cpp',
   'extern/dosbox-x/src/hardware/gus.cpp',
+  'extern/dosbox-x/src/hardware/pas.cpp',
+  'extern/dosbox-x/src/hardware/cs4231.cpp',
+  'extern/dosbox-x/src/hardware/emu8k.cpp',
+  'extern/dosbox-x/src/hardware/wss.cpp',
   'extern/dosbox-x/src/hardware/voodoo_emu.cpp',
   'extern/dosbox-x/src/hardware/pcspeaker.cpp',
   'extern/dosbox-x/src/hardware/innova.cpp',
@@ -359,6 +376,8 @@ dosbox_sources = files(
   'extern/dosbox-x/src/output/output_gamelink.cpp',
   'extern/dosbox-x/src/output/output_tools.cpp',
   'extern/dosbox-x/src/fpu/fpu.cpp',
+  'extern/dosbox-x/src/fpu/fpu_float80.cpp',
+  'extern/dosbox-x/src/fpu/fpu_helpers.cpp',
   'extern/dosbox-x/src/gui/zipcrc.c',
   'extern/dosbox-x/src/hardware/esfmu/esfm_registers.c',
   'extern/dosbox-x/src/hardware/esfmu/esfm.c',

@@ -39,6 +39,9 @@
 #include "cdrom.h"
 #include "ide.h"
 #include "bios_disk.h"
+#include "imagedisk_eltorito.h"
+#include "callback.h"
+#include "timer.h"
 
 #define DOS_FILESTART 4
 
@@ -55,6 +58,8 @@ extern bool enable_share_exe, enable_dbcs_tables;
 extern int dos_clipboard_device_access;
 extern const char *dos_clipboard_device_name;
 
+void DOS_AddDays(uint8_t days);
+
 #if defined(__APPLE__) && defined(__MAC_OS_X_VERSION_MIN_REQUIRED) && __MAC_OS_X_VERSION_MIN_REQUIRED < 101200
 
 #include <mach/mach_time.h>
@@ -64,6 +69,7 @@ extern const char *dos_clipboard_device_name;
 #include <errno.h>
 #include <time.h>
 
+#ifndef _MACPORTS_TIME_H_
 typedef enum {
     _CLOCK_REALTIME = 0,
 #if !defined(CLOCK_REALTIME)
@@ -178,6 +184,7 @@ int clock_gettime(clockid_t clk_id, struct timespec* tp) {
 #ifdef __cplusplus
 }
 #endif
+#endif // _MACPORTS_TIME_H_
 
 #endif // __MAC_OS_X_VERSION_MIN_REQUIRED < 101200
 
@@ -225,7 +232,7 @@ void DOS_SetDefaultDrive(uint8_t drive) {
 }
 
 bool DOS_MakeName(char const * const name,char * const fullname,uint8_t * drive) {
-	if(!name || *name == 0 || *name == ' ' || *name == '\n' || *name == ':') {
+    if(!name || *name == 0 || *name == ' ' || *name == '\n' || *name == ':') {
 		/* Both \0 and space are separators and
 		 * empty filenames report file not found */
 		DOS_SetError(DOSERR_FILE_NOT_FOUND);
@@ -295,7 +302,7 @@ bool DOS_MakeName(char const * const name,char * const fullname,uint8_t * drive)
 			else if (c==' ') continue; /* should be separator */
 		}
 		upname[w++]=(char)c;
-        if (((IS_PC98_ARCH && shiftjis_lead_byte(c)) || (isDBCSCP() && isKanji1(c))) && r<DOS_PATHLENGTH) {
+        if(((IS_PC98_ARCH && shiftjis_lead_byte(c)) || (isDBCSCP() && isKanji1(c))) && r < DOS_PATHLENGTH && name_int[r] != 0) {
             /* The trailing byte is NOT ASCII and SHOULD NOT be converted to uppercase like ASCII */
             upname[w++]=name_int[r++];
         }
@@ -662,6 +669,11 @@ bool DOS_Rename(char const * const oldname,char const * const newname) {
 		DOS_SetError(DOSERR_ACCESS_DENIED);
 		return false;
 	}
+	// Target directory must exist
+	if (!PathExists(newname)) {
+		DOS_SetError(DOSERR_PATH_NOT_FOUND);
+		return false;
+	}
 
 #if defined (WIN32)
 	if (clip) {
@@ -802,17 +814,21 @@ bool DOS_FindNext(void) {
 
 
 bool DOS_ReadFile(uint16_t entry,uint8_t * data,uint16_t * amount,bool fcb) {
+
+//#if defined(WIN32) && !(defined(__MINGW32__) && !defined(__MINGW64_VERSION_MAJOR))
+#if defined(WIN32)
+#if !defined(OSFREE) && !defined(HX_DOS)
+    if(Network_IsActiveResource(entry))
+        return Network_ReadFile(entry, data, amount);
+#endif
+#endif
+
 	uint32_t handle = fcb?entry:RealHandle(entry);
 	if (handle>=DOS_FILES) {
 		DOS_SetError(DOSERR_INVALID_HANDLE);
 		return false;
 	}
-#if defined(WIN32) && !(defined(__MINGW32__) && !defined(__MINGW64_VERSION_MAJOR))
- #if !defined(OSFREE)
-    if(Network_IsActiveResource(entry))
-		return Network_ReadFile(entry,data,amount);
- #endif
-#endif
+
 	if (!Files[handle] || !Files[handle]->IsOpen()) {
 		DOS_SetError(DOSERR_INVALID_HANDLE);
 		return false;
@@ -836,17 +852,19 @@ bool DOS_ReadFile(uint16_t entry,uint8_t * data,uint16_t * amount,bool fcb) {
 bool DOS_WriteFile(uint16_t entry,const uint8_t * data,uint16_t * amount,bool fcb) {
 	if (dos_kernel_disabled) E_Exit("Attempt to write to DOS file handle while guest OS is running");
 
+#if defined(WIN32) && !(defined(__MINGW32__) && !defined(__MINGW64_VERSION_MAJOR))
+#if !defined(OSFREE)
+    if(Network_IsActiveResource(entry))
+        return Network_WriteFile(entry, data, amount);
+#endif
+#endif
+
 	uint32_t handle = fcb?entry:RealHandle(entry);
 	if (handle>=DOS_FILES) {
 		DOS_SetError(DOSERR_INVALID_HANDLE);
 		return false;
 	}
-#if defined(WIN32) && !(defined(__MINGW32__) && !defined(__MINGW64_VERSION_MAJOR))
- #if !defined(OSFREE)
-    if(Network_IsActiveResource(entry))
-		return Network_WriteFile(entry,data,amount);
- #endif
-#endif
+
 	if (!Files[handle] || !Files[handle]->IsOpen()) {
 		DOS_SetError(DOSERR_INVALID_HANDLE);
 		return false;
@@ -892,17 +910,23 @@ bool DOS_SeekFile(uint16_t entry,uint32_t * pos,uint32_t type,bool fcb) {
 }
 
 /* ert, 20100711: Locking extensions */
-bool DOS_LockFile(uint16_t entry,uint8_t mode,uint32_t pos,uint32_t size) {
-	uint32_t handle=RealHandle(entry);
-	if (handle>=DOS_FILES) {
-		DOS_SetError(DOSERR_INVALID_HANDLE);
-		return false;
-	}
-	if (!Files[handle] || !Files[handle]->IsOpen()) {
-		DOS_SetError(DOSERR_INVALID_HANDLE);
-		return false;
-	}
-	return Files[handle]->LockFile(mode,pos,size);
+bool DOS_LockFile(uint16_t entry, uint8_t mode, uint32_t pos, uint32_t size) {
+#if defined(WIN32) && !(defined(__MINGW32__) && !defined(__MINGW64_VERSION_MAJOR))
+# if !defined(OSFREE)
+    if(Network_IsActiveResource(entry))
+        return Network_LockFile(entry, mode, pos, size);
+# endif
+#endif
+    uint32_t handle = RealHandle(entry);
+    if(handle >= DOS_FILES) {
+        DOS_SetError(DOSERR_INVALID_HANDLE);
+        return false;
+    }
+    if(!Files[handle] || !Files[handle]->IsOpen()) {
+        DOS_SetError(DOSERR_INVALID_HANDLE);
+        return false;
+    }
+    return Files[handle]->LockFile(mode, pos, size);
 }
 
 bool DOS_CloseFile(uint16_t entry, bool fcb, uint8_t * refcnt) {
@@ -1121,7 +1145,7 @@ bool DOS_OpenFile(char const * name,uint8_t flags,uint16_t * entry,bool fcb) {
 	}
 	if (exists || device) { 
 		Files[handle]->AddRef();
-		psp.SetFileHandle(*entry,handle);
+		if(!fcb) psp.SetFileHandle(*entry,handle);
 		Files[handle]->drive = drive;
 		return true;
 	} else {
@@ -1156,7 +1180,8 @@ bool DOS_OpenFileExtended(char const * name, uint16_t flags, uint16_t createAttr
 		// File already exists
 		switch (action & 0x0f) {
 			case 0x00:		// failed
-				DOS_SetError(DOSERR_FILE_ALREADY_EXISTS);
+                DOS_CloseFile(*entry);
+                DOS_SetError(DOSERR_FILE_ALREADY_EXISTS);
 				return false;
 			case 0x01:		// file open (already done)
 				result = 1;
@@ -1215,8 +1240,21 @@ bool DOS_UnlinkFile(char const * const name) {
     if (Network_IsNetworkResource(name)) return Network_UnlinkFile(name);
 # endif
 #endif
+
+    /* A read-only file cannot be deleted. */
+    if(!strchr(fullname, '*') && !strchr(fullname, '?')) { // Skip read-only checks for names including wildcards
+        uint16_t attr = 0;
+        if(DOS_GetFileAttr(name, &attr)) { // DOS_GetFileAttr() creates fullname itself so pass name to avoid double canonicalization
+            if(attr & DOS_ATTR_READ_ONLY) {
+                DOS_SetError(DOSERR_ACCESS_DENIED);
+                return false;
+            }
+        }
+    }
+
 	if(Drives[drive]->FileUnlink(fullname)){
-		return true;
+        reg_al = drive; // According to RBIL, AL seems to be drive of deleted file (Confirmed with PC-DOS 3.3, PC-DOS 7.0, MS-DOS 7.1)
+        return true;
 	} else if(uselfn&&!force_sfn&&(strchr(fullname, '*')||strchr(fullname, '?'))) { // Wildcard delete as used by MS-DOS 7+ "DEL *.*" in LFN mode
 		char dir[DOS_PATHLENGTH], temp[DOS_PATHLENGTH], fname[DOS_PATHLENGTH], spath[DOS_PATHLENGTH], pattern[DOS_PATHLENGTH];
 		if (!DOS_Canonicalize(name,fullname)||!strlen(fullname)) {
@@ -1270,9 +1308,11 @@ bool DOS_UnlinkFile(char const * const name) {
 			cdirs.erase(cdirs.begin());
 		}
 		dos.dta(save_dta);
-		if (removed)
-			return true;
-		else {
+        if(removed) {
+            reg_al = drive; // According to RBIL, AL seems to be drive of deleted file (Confirmed with PC-DOS 3.3, PC-DOS 7.0, MS-DOS 7.1)
+            return true;
+        }
+        else {
 			if (dos.errorcode!=DOSERR_ACCESS_DENIED&&dos.errorcode!=DOSERR_WRITE_PROTECTED) DOS_SetError(DOSERR_FILE_NOT_FOUND);
 			return false;
 		}
@@ -1425,8 +1465,12 @@ bool DOS_Canonicalize(char const * const name,char * const big) {
 # define MIN(a,b) ((a) < (b) ? (a) : (b))
 # define MAX(a,b) ((a) > (b) ? (a) : (b))
 #else
-# define MIN(a,b) std::min(a,b)
-# define MAX(a,b) std::max(a,b)
+# ifndef MIN
+#  define MIN(a,b) std::min(a,b)
+# endif
+# ifndef MAX
+#  define MAX(a,b) std::max(a,b)
+# endif
 #endif
 
 /* Common routine to take larger allocation information (such as FAT32) and convert it to values
@@ -1855,7 +1899,10 @@ bool DOS_FCBOpen(uint16_t seg,uint16_t offset) {
 	/* Search for file if name has wildcards */
 	if (strpbrk(shortname,"*?")) {
 		LOG(LOG_FCB,LOG_WARN)("Wildcards in filename");
-		if (!DOS_FCBFindFirst(seg,offset)) return false;
+		if (!DOS_FCBFindFirst(seg,offset)) {
+			fcb.SetSeqData(0xff,0);
+			return false;
+		}
 		DOS_DTA find_dta(dos.tables.tempdta);
 		DOS_FCB find_fcb(RealSeg(dos.tables.tempdta),RealOff(dos.tables.tempdta));
 		char name[DOS_NAMELENGTH_ASCII],lname[LFN_NAMELENGTH],file_name[9],ext[4];
@@ -1869,7 +1916,10 @@ bool DOS_FCBOpen(uint16_t seg,uint16_t offset) {
 	/* First check if the name is correct */
 	uint8_t drive;
 	char fullname[DOS_PATHLENGTH];
-	if (!DOS_MakeName(shortname,fullname,&drive)) return false;
+	if (!DOS_MakeName(shortname,fullname,&drive)) {
+		fcb.SetSeqData(0xff,0);
+		return false;
+	}
 	
 	/* Check, if file is already opened */
 	for (uint8_t i = 0;i < DOS_FILES;i++) {
@@ -1880,7 +1930,10 @@ bool DOS_FCBOpen(uint16_t seg,uint16_t offset) {
 		}
 	}
 	
-	if (!DOS_OpenFile(shortname,OPEN_READWRITE,&handle,true)) return false;
+	if (!DOS_OpenFile(shortname,OPEN_READWRITE,&handle,true)) {
+		fcb.SetSeqData(0xff,0);
+		return false;
+	}
 	fcb.FileOpen((uint8_t)handle);
 	return true;
 }
@@ -1890,6 +1943,9 @@ bool DOS_FCBClose(uint16_t seg,uint16_t offset) {
 	if(!fcb.Valid()) return false;
 	uint8_t fhandle;
 	fcb.FileClose(fhandle);
+	if (fhandle == 0xff || fhandle < 3 || fhandle >= DOS_FILES || !Files[fhandle] || !Files[fhandle]->IsOpen()) {
+		return false;
+	}
 	DOS_CloseFile(fhandle,true);
 	return true;
 }
@@ -1919,7 +1975,7 @@ uint8_t DOS_FCBRead(uint16_t seg,uint16_t offset,uint16_t recno) {
 	DOS_FCB fcb(seg,offset);
 	uint8_t fhandle,cur_rec;uint16_t cur_block,rec_size;
 	fcb.GetSeqData(fhandle,rec_size);
-	if (fhandle==0xff && rec_size!=0) {
+	if (fhandle == 0xff || fhandle < 3 || fhandle >= DOS_FILES || !Files[fhandle] || !Files[fhandle]->IsOpen()) {
 		if (!DOS_FCBOpen(seg,offset)) return FCB_READ_NODATA;
 		LOG(LOG_FCB,LOG_WARN)("Reopened closed FCB");
 		fcb.GetSeqData(fhandle,rec_size);
@@ -1949,8 +2005,8 @@ uint8_t DOS_FCBWrite(uint16_t seg,uint16_t offset,uint16_t recno) {
 	DOS_FCB fcb(seg,offset);
 	uint8_t fhandle,cur_rec;uint16_t cur_block,rec_size;
 	fcb.GetSeqData(fhandle,rec_size);
-	if (fhandle==0xffu && rec_size!=0u) {
-		if (!DOS_FCBOpen(seg,offset)) return FCB_READ_NODATA;
+	if (fhandle == 0xff || fhandle < 3 || fhandle >= DOS_FILES || !Files[fhandle] || !Files[fhandle]->IsOpen()) {
+		if (!DOS_FCBOpen(seg,offset)) return FCB_ERR_WRITE;
 		LOG(LOG_FCB,LOG_WARN)("Reopened closed FCB");
 		fcb.GetSeqData(fhandle,rec_size);
 	}
@@ -1967,14 +2023,24 @@ uint8_t DOS_FCBWrite(uint16_t seg,uint16_t offset,uint16_t recno) {
 	uint32_t size;uint16_t date,time;
 	fcb.GetSizeDateTime(size,date,time);
 	if (pos+towrite>size) size=pos+towrite;
-	//time doesn't keep track of endofday
-	date = DOS_PackDate(dos.date.year,dos.date.month,dos.date.day);
-	uint32_t ticks = mem_readd(BIOS_TIMER);
-	uint32_t seconds = (ticks*10u)/182u;
-	uint16_t hour = (uint16_t)(seconds/3600u);
-	uint16_t min = (uint16_t)((seconds % 3600u)/60u);
-	uint16_t sec = (uint16_t)(seconds % 60u);
-	time = DOS_PackTime(hour,min,sec);
+
+    reg_ax = 0; /* INT1Ah AX=0h Get System time */
+    CALLBACK_RunRealInt(0x1a);
+    if(reg_al) DOS_AddDays(reg_al); /* Consume midnight flag */
+
+    uint64_t ticks = ((uint64_t)reg_cx << 16) | reg_dx;
+    uint64_t biostime = (uint64_t)((100.0 / ((double)PIT_TICK_RATE / 65536.0)) * (double)ticks);
+
+    uint16_t hour, min, sec;
+    biostime /= 100;
+    sec = (uint16_t)(biostime % 60);
+    biostime /= 60;
+    min = (uint16_t)(biostime % 60);
+    biostime /= 60;
+    hour = (uint16_t)(biostime % 24);
+
+    date = DOS_PackDate(dos.date.year, dos.date.month, dos.date.day);
+    time = DOS_PackTime(hour,min,sec);
 	Files[fhandle]->time = time;
 	Files[fhandle]->date = date;
 	fcb.SetSizeDateTime(size,date,time);
@@ -1987,6 +2053,10 @@ uint8_t DOS_FCBIncreaseSize(uint16_t seg,uint16_t offset) {
 	DOS_FCB fcb(seg,offset);
 	uint8_t fhandle,cur_rec;uint16_t cur_block,rec_size;
 	fcb.GetSeqData(fhandle,rec_size);
+	if (fhandle == 0xff || fhandle < 3 || fhandle >= DOS_FILES || !Files[fhandle] || !Files[fhandle]->IsOpen()) {
+		if (!DOS_FCBOpen(seg,offset)) return FCB_ERR_WRITE;
+		fcb.GetSeqData(fhandle,rec_size);
+	}
 	fcb.GetRecord(cur_block,cur_rec);
 	uint32_t pos=((cur_block*128u)+cur_rec)*rec_size;
 	if (!DOS_SeekFile(fhandle,&pos,DOS_SEEK_SET,true)) return FCB_ERR_WRITE; 
@@ -1995,14 +2065,23 @@ uint8_t DOS_FCBIncreaseSize(uint16_t seg,uint16_t offset) {
 	uint32_t size;uint16_t date,time;
 	fcb.GetSizeDateTime(size,date,time);
 	if (pos+towrite>size) size=pos+towrite;
-	//time doesn't keep track of endofday
-	date = DOS_PackDate(dos.date.year,dos.date.month,dos.date.day);
-	uint32_t ticks = mem_readd(BIOS_TIMER);
-	uint32_t seconds = (ticks*10u)/182u;
-	uint16_t hour = (uint16_t)(seconds/3600u);
-	uint16_t min = (uint16_t)((seconds % 3600u)/60u);
-	uint16_t sec = (uint16_t)(seconds % 60u);
-	time = DOS_PackTime(hour,min,sec);
+
+    reg_ax = 0; /* INT1Ah AX=0h Get System time */
+    CALLBACK_RunRealInt(0x1a);
+    if(reg_al) DOS_AddDays(reg_al); /* Consume midnight flag */
+
+    uint64_t ticks = ((uint64_t)reg_cx << 16) | reg_dx;
+    uint64_t biostime = (uint64_t)((100.0 / ((double)PIT_TICK_RATE / 65536.0)) * (double)ticks);
+
+    uint16_t hour, min, sec;
+    biostime /= 100;
+    sec = (uint16_t)(biostime % 60);
+    biostime /= 60;
+    min = (uint16_t)(biostime % 60);
+    biostime /= 60;
+    hour = (uint16_t)(biostime % 24);
+
+    date = DOS_PackDate(dos.date.year, dos.date.month, dos.date.day);
 	Files[fhandle]->time = time;
 	Files[fhandle]->date = date;
 	fcb.SetSizeDateTime(size,date,time);
@@ -2130,38 +2209,76 @@ bool DOS_FCBDeleteFile(uint16_t seg,uint16_t offset){
         }
     }
 
-/* FCB DELETE honours wildcards. it will return true if one or more
+/** FCB DELETE honours wildcards. it will return true if one or more
  * files get deleted. 
  * To get this: the dta is set to temporary dta in which found files are
  * stored. This can not be the tempdta as that one is used by fcbfindfirst
  */
-	RealPt old_dta=dos.dta();dos.dta(dos.tables.tempdta_fcbdelete);
-	RealPt new_dta=dos.dta();
-	bool nextfile = false;
-	bool return_value = false;
-	nextfile = DOS_FCBFindFirst(seg,offset);
-	DOS_FCB fcb(RealSeg(new_dta),RealOff(new_dta));
-	while(nextfile) {
-		char shortname[DOS_FCBNAME] = { 0 };
-		fcb.GetName(shortname);
-		bool res=DOS_UnlinkFile(shortname);
-		if(!return_value && res) return_value = true; //at least one file deleted
-		nextfile = DOS_FCBFindNext(seg,offset);
-	}
-	dos.dta(old_dta);  /*Restore dta */
-	return return_value;
+    RealPt old_dta = dos.dta(); dos.dta(dos.tables.tempdta_fcbdelete);
+    RealPt new_dta = dos.dta();
+    bool nextfile = false;
+    bool return_value = false;
+    DOS_FCB find_fcb(seg, offset);
+    char name[DOS_FCBNAME];
+    find_fcb.GetName(name);
+    uint8_t attr = DOS_ATTR_ARCHIVE;
+    find_fcb.GetAttr(attr); /* Gets search attributes if extended */
+    nextfile = DOS_FindFirst(name, attr, true);
+    DOS_FCB fcb(RealSeg(new_dta), RealOff(new_dta) + 1);
+    while(nextfile) {
+        char name[DOS_NAMELENGTH_ASCII], lname[LFN_NAMELENGTH];
+        uint32_t size, hsize;
+        uint16_t date, time;
+        uint8_t file_attr;
+        DOS_DTA find_dta(dos.tables.tempdta_fcbdelete);
+        find_dta.GetResult(name, lname, size, hsize, date, time, file_attr);
+
+        char source_basename[DOS_NAMELENGTH_ASCII];
+        strcpy(source_basename, name);
+
+        char file_name[9];
+        char ext[4];
+        DTAExtendName(name, file_name, ext);
+
+        char shortname[DOS_NAMELENGTH_ASCII];
+        unsigned int pos = 0;
+        for(unsigned int i = 0; i < 8; i++) {
+            if(file_name[i] == ' ') break;
+            shortname[pos++] = file_name[i];
+        }
+        if(ext[0] != ' ') {
+            shortname[pos++] = '.';
+            for(unsigned int i = 0; i < 3; i++) {
+                if(ext[i] == ' ') break;
+                shortname[pos++] = ext[i];
+            }
+        }
+        shortname[pos] = 0;
+
+        //LOG_MSG("FCB delete found='%s'", shortname);
+
+        bool res = DOS_UnlinkFile(shortname);
+
+        //LOG_MSG("FCB delete unlink='%s' result=%d", shortname, res);
+
+        if(!return_value && res) return_value = true; //at least one file deleted
+        nextfile = DOS_FindNext();
+    }
+
+    dos.dta(old_dta);  /*Restore dta */
+    return return_value;
 }
 
 char* trimString(char* str);
 
-bool DOS_FCBRenameFile(uint16_t seg, uint16_t offset){
-	DOS_FCB fcbold(seg,offset);
-    DOS_FCB fcbnew(seg,offset);
-    fcbnew.SetPtPhys(fcbnew.GetPtPhys()+0x10u);//HACK: FCB NEW memory offset is affected by whether FCB OLD is extended
+bool DOS_FCBRenameFile(uint16_t seg, uint16_t offset) {
+    DOS_FCB fcbold(seg, offset);
+    DOS_FCB fcbnew(seg, offset);
+    fcbnew.SetPtPhys(fcbnew.GetPtPhys() + 0x10u);//HACK: FCB NEW memory offset is affected by whether FCB OLD is extended
     if(!fcbold.Valid()) return false;
-	char oldname[DOS_FCBNAME];
-	char newname[DOS_FCBNAME];
-	fcbold.GetName(oldname);fcbnew.GetName(newname);
+    char oldname[DOS_FCBNAME];
+    char newname[DOS_FCBNAME];
+    fcbold.GetName(oldname); fcbnew.GetName(newname);
 
     {
         uint8_t drive = fcbold.GetDrive();
@@ -2170,55 +2287,145 @@ bool DOS_FCBRenameFile(uint16_t seg, uint16_t offset){
 
         fcbold.GetAttr(attr);
         /* According to RBIL and confirmed with SETLABEL.ASM in DOSLIB2, you can rename a volume label dirent as well with this function */
-        if (attr & DOS_ATTR_VOLUME) {
+        if(attr & DOS_ATTR_VOLUME) {
             fcbold.GetVolumeName(oldname);
             fcbnew.GetVolumeName(newname);
 
-            for (unsigned int i=0;i < 11;i++)
+            for(unsigned int i = 0; i < 11; i++)
                 oldname[i] = toupper(oldname[i]);
 
             trimString(oldname);
             trimString(newname);
 
-            if (!label.empty()) {
-                if (!strcmp(oldname,"???????????") || label == oldname) {
-                    Drives[drive]->SetLabel(newname,false,true);
-                    LOG(LOG_DOSMISC,LOG_NORMAL)("FCB rename volume label to '%s' from '%s'",newname,oldname);
+            if(!label.empty()) {
+                if(!strcmp(oldname, "???????????") || label == oldname) {
+                    Drives[drive]->SetLabel(newname, false, true);
+                    LOG(LOG_DOSMISC, LOG_NORMAL)("FCB rename volume label to '%s' from '%s'", newname, oldname);
                     return true;
                 }
                 else {
-                    LOG(LOG_DOSMISC,LOG_NORMAL)("FCB rename volume label rejected, does not match current label '%s' from '%s'",newname,oldname);
+                    LOG(LOG_DOSMISC, LOG_NORMAL)("FCB rename volume label rejected, does not match current label '%s' from '%s'", newname, oldname);
                     DOS_SetError(DOSERR_FILE_NOT_FOUND); // right?
                     return false;
                 }
             }
             else {
-                LOG(LOG_DOSMISC,LOG_NORMAL)("FCB rename volume label rejected, no label set");
+                LOG(LOG_DOSMISC, LOG_NORMAL)("FCB rename volume label rejected, no label set");
                 DOS_SetError(DOSERR_FILE_NOT_FOUND); // right?
                 return false;
             }
         }
     }
 
-	/* Check, if sourcefile is still open. This was possible in DOS, but modern oses don't like this */
-	uint8_t drive; char fullname[DOS_PATHLENGTH];
-	if (!DOS_MakeName(oldname,fullname,&drive)) return false;
-	
-	DOS_PSP psp(dos.psp());
-	for (uint8_t i=0;i<DOS_FILES;i++) {
-		if (Files[i] && Files[i]->IsOpen() && Files[i]->IsName(fullname)) {
-			uint16_t handle = psp.FindEntryByHandle(i);
-			//(more than once maybe)
-			if (handle == 0xFFu) {
-				DOS_CloseFile(i,true);
-			} else {
-				DOS_CloseFile(handle);
-			}
-		}
-	}
+    /* Check, if sourcefile is still open. This was possible in DOS, but modern oses don't like this */
+    uint8_t drive; char fullname[DOS_PATHLENGTH];
+    if(!DOS_MakeName(oldname, fullname, &drive)) return false;
 
-	/* Rename the file */
-	return DOS_Rename(oldname,newname);
+    RealPt old_dta = dos.dta();
+    dos.dta(dos.tables.tempdta); // Use a private DTA for the rename search
+    uint8_t find_attr = DOS_ATTR_ARCHIVE;
+    fcbold.GetAttr(find_attr);
+    bool ret = DOS_FindFirst(oldname, find_attr, true);
+    if(!ret) {
+        dos.dta(old_dta);
+        return false;
+    }
+
+    while(ret) {
+        char name[DOS_NAMELENGTH_ASCII], lname[LFN_NAMELENGTH];
+        uint32_t size, hsize; uint16_t date; uint16_t time; uint8_t attr;
+        DOS_DTA find_dta(dos.tables.tempdta);
+        find_dta.GetResult(name, lname, size, hsize, date, time, attr);
+
+        char source_basename[DOS_NAMELENGTH_ASCII];
+        strcpy(source_basename, name); // Preserve the complete filename before DTAExtendName modifies it
+
+        char match[DOS_FCBNAME];
+        char file_name[9]; char ext[4];
+        DTAExtendName(name, file_name, ext);
+        memcpy(match, file_name, 8);
+        memcpy(match + 8, ext, 3);
+        match[11] = 0;
+
+
+        char rename[11];
+        memcpy(rename, newname + 2, 8); // Skip the drive prefix and copy the filename
+        memcpy(rename + 8, newname + 11, 3); // Copy the extension without the separator
+
+        /* Expand wildcards separately in the filename and extension. */
+        for(unsigned int i = 0; i < 11; i++) {
+            if(rename[i] == '*') {
+                unsigned int end = (i < 8) ? 8 : 11;
+                for(unsigned int j = i; j < end; j++)
+                    rename[j] = match[j];
+                i = end - 1;
+            }
+            else if(rename[i] == '?') {
+                rename[i] = match[i];
+            }
+        }
+
+        char rename_name[DOS_NAMELENGTH_ASCII];
+        unsigned int pos = 0;
+        for(unsigned int i = 0; i < 8; i++) {
+            if(rename[i] == ' ') break;
+            rename_name[pos++] = rename[i];
+        }
+        if(rename[8] != ' ') {
+            rename_name[pos++] = '.';
+            for(unsigned int i = 8; i < 11; i++) {
+                if(rename[i] == ' ') break;
+                rename_name[pos++] = rename[i];
+            }
+        }
+        rename_name[pos] = 0;
+
+        char source_name[DOS_PATHLENGTH];
+        char dest_name[DOS_PATHLENGTH];
+        strcpy(source_name, oldname);
+        strcpy(dest_name, newname);
+
+        /* Replace the ? characters in the source and destination names */
+        char* source_base = strrchr_dbcs(source_name, '\\');
+        char* dest_base = strrchr_dbcs(dest_name, '\\');
+        if(source_base) source_base++;
+        else source_base = source_name + 2; // Keep the FCB drive prefix
+        if(dest_base) dest_base++;
+        else dest_base = dest_name + 2; // Keep the FCB drive prefix
+
+        strcpy(source_base, source_basename);
+        strcpy(dest_base, rename_name);
+
+        if(!DOS_MakeName(source_name, fullname, &drive)) {
+            dos.dta(old_dta); // Restore the caller's DTA
+            return false;
+        }
+
+        DOS_PSP psp(dos.psp());
+        for(uint8_t i = 0; i < DOS_FILES; i++) {
+            if(Files[i] && Files[i]->IsOpen() && Files[i]->IsName(fullname)) {
+                uint16_t handle = psp.FindEntryByHandle(i);
+                //(more than once maybe)
+                if(handle == 0xFFu) {
+                    DOS_CloseFile(i, true);
+                }
+                else {
+                    DOS_CloseFile(handle);
+                }
+            }
+        }
+
+        if(!DOS_Rename(source_name, dest_name)) {
+            //LOG_MSG("FCB rename '%s' -> '%s' failed", source_name, dest_name);
+            dos.dta(old_dta); // Restore the caller's DTA
+            return false;
+        }
+
+        ret = DOS_FindNext();
+    }
+
+    dos.dta(old_dta); // Restore the caller's DTA
+    return true;
 }
 
 void DOS_FCBSetRandomRecord(uint16_t seg, uint16_t offset) {
@@ -2433,7 +2640,12 @@ struct Opts {
     int mounttype;
     uint8_t mediaid;
     unsigned char CDROM_drive;
-    unsigned long cdrom_sector_offset;
+    /* NOT `unsigned long`: that is 4 bytes on Windows (LLP64) and 8 on
+     * Linux/macOS (LP64), and this struct is written verbatim by WRITE_POD,
+     * so its size is part of the on-disk savestate format -- widening it
+     * makes a saved state unreadable on the other platform. A CD sector
+     * offset does not need more than 32 bits. */
+    uint32_t cdrom_sector_offset;
     unsigned char floppy_emu_type;
 };
 Opts opts;
@@ -2658,6 +2870,21 @@ void POD_Load_DOS_Files( std::istream& stream )
             READ_POD( &lalloc, lalloc);
             READ_POD( &oalloc, oalloc);
             READ_POD( &opts, opts);
+#if !defined(WIN32)
+            /* The mount path is stored verbatim, so a state saved on Windows
+             * carries '\' separators. The code below unmounts the current
+             * drive and rebuilds it from this string, so without translation
+             * the new drive's base directory is a name containing a literal
+             * backslash. localDrive does not validate it, so nothing is
+             * logged and the guest simply fails every file access.
+             *
+             * Bounded by sizeof: READ_POD fills these buffers straight from
+             * the file and does not guarantee a terminator. */
+            for (size_t q = 0; q < sizeof(dinfo) && dinfo[q]; q++)
+                if (dinfo[q] == '\\') dinfo[q] = CROSS_FILESPLIT;
+            for (size_t q = 0; q < sizeof(overlaydir) && overlaydir[q]; q++)
+                if (overlaydir[q] == '\\') overlaydir[q] = CROSS_FILESPLIT;
+#endif
             if( Drives[lcv] && strcasecmp(Drives[lcv]->info, dinfo) && (!strncmp(dinfo,"local directory ",16) || !strncmp(dinfo,"CDRom ",6) || !strncmp(dinfo,"PhysFS directory ",17) || !strncmp(dinfo,"PhysFS CDRom ",13) || (!strncmp(dinfo,"isoDrive ",9) || !strncmp(dinfo,"fatDrive ",9))))
                 unmount(lcv);
             if( !Drives[lcv] ) {

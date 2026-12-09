@@ -39,6 +39,7 @@
 #include "directlpt.h"
 #include "printer_redir.h"
 #include "filelpt.h"
+#include "extlpt.h"
 #include "dos_inc.h"
 
 uint16_t parallel_baseaddr[9] = {0x378,0x278,0x3bc,0,0,0,0,0,0};
@@ -71,11 +72,10 @@ bool device_LPT::Close() {
 }
 
 uint16_t device_LPT::GetInformation(void) {
-#if C_PRINTER
-	if (parallelPortObjects[num] && parallelPortObjects[num]->parallelType == PARALLEL_TYPE_PRINTER)
-		return DeviceInfoFlags::Device | DeviceInfoFlags::EofOnInput | DeviceInfoFlags::Binary;
-#endif
-	return DeviceInfoFlags::Device | DeviceInfoFlags::Binary;
+	// The LPT DOS device is output-only and Read() always returns 0 bytes, so
+	// report EOF on input for every backend. Otherwise programs polling input
+	// status (INT 21h AX=4406h), such as dBase IV, see "ready" and loop forever.
+	return DeviceInfoFlags::Device | DeviceInfoFlags::EofOnInput | DeviceInfoFlags::Binary;
 }
 
 const char* lptname[]={"LPT1","LPT2","LPT3","LPT4","LPT5","LPT6","LPT7","LPT8","LPT9"};
@@ -386,8 +386,7 @@ class PARPORTS:public Module_base {
 				cmd.FindCommand(1,str);
 
 				/* DOSBox SVN disney=true compatibility: Reserve LPT1 for Disney Sound Source */
-				if (i == 0 && DISNEY_ShouldInit())
-					continue;
+				if (i == 0 && DISNEY_ShouldInit()) continue;
 
 #if HAS_CDIRECTLPT
 				if(str=="reallpt") {
@@ -403,18 +402,30 @@ class PARPORTS:public Module_base {
 					}
 				} else
 #endif
-					// if(!str.compare("file")) {
-					// 	CFileLPT* cflpt= new CFileLPT(i, defaultirq[i], &cmd, squote);
-					// 	if(cflpt->InstallationSuccessful) {
-					// 		parallelPortObjects[i]=cflpt;
-					// 		parallelPortObjects[i]->parallelType = PARALLEL_TYPE_FILE;
-					// 		cmd.Shift(1);
-					// 		cmd.GetStringRemain(parallelPortObjects[i]->commandLineString);
-					// 	} else {
-					// 		delete cflpt;
-					// 		parallelPortObjects[i] = nullptr;
-					// 	}
-					// } else
+			// 		if(!str.compare("file")) {
+			// 			CFileLPT* cflpt= new CFileLPT(i, defaultirq[i], &cmd, squote);
+			// 			if(cflpt->InstallationSuccessful) {
+			// 				parallelPortObjects[i]=cflpt;
+			// 				parallelPortObjects[i]->parallelType = PARALLEL_TYPE_FILE;
+			// 				cmd.Shift(1);
+			// 				cmd.GetStringRemain(parallelPortObjects[i]->commandLineString);
+			// 			} else {
+			// 				delete cflpt;
+			// 				parallelPortObjects[i] = nullptr;
+			// 			}
+			// 		} else
+			// 			if (str == "extlpt") {
+			// 				CExtLPT* cxlpt = new CExtLPT(i, defaultirq[i], &cmd);
+			// 				if(cxlpt->InstallationSuccessful) {
+			// 					parallelPortObjects[i]=cxlpt;
+			// 					parallelPortObjects[i]->parallelType = PARALLEL_TYPE_EXTLPT;
+			// 					cmd.Shift(1);
+			// 					cmd.GetStringRemain(parallelPortObjects[i]->commandLineString);
+			// 				} else {
+			// 					delete cxlpt;
+			// 					parallelPortObjects[i] = nullptr;
+			// 				}
+			// 			} else
 #if C_PRINTER
 						// allow printer redirection on a single port
 						if (str == "printer" && !printer_used)
@@ -490,6 +501,7 @@ static const char *parallelTypes[PARALLEL_TYPE_COUNT] = {
 #if C_PRINTER
 	"printer",
 #endif
+	"extlpt",
 	"disney",
 };
 
@@ -644,6 +656,12 @@ void PARALLEL::Run()
 			// 		if(cflpt->InstallationSuccessful) parallelPortObjects[port-1]=cflpt;
 			// 		break;
 			// 	}
+			// case PARALLEL_TYPE_EXTLPT:
+			// 	{
+			// 		CExtLPT* cxlpt= new CExtLPT(port-1, defaultirq[port-1], &cmd);
+			// 		if(cxlpt->InstallationSuccessful) parallelPortObjects[port-1]=cxlpt;
+			// 		break;
+			// 	}
 #if C_PRINTER
 			case PARALLEL_TYPE_PRINTER:
 				if (!testParallelPortsBaseclass->printer_used) {
@@ -753,4 +771,3 @@ void PARALLEL_Init () {
 		AddVMEventFunction(VM_EVENT_DOS_INIT_KERNEL_READY,AddVMEventFunctionFuncPair(PARALLEL_OnDOSKernelInit));
 	}
 }
-

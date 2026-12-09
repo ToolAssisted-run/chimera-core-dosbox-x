@@ -110,8 +110,8 @@
 #define MAX_PATH PATH_MAX
 #endif
 
-uint16_t ldid[256];
-std::string ldir[256];
+//uint16_t ldid[256];
+//std::string ldir[256];
 static host_cnv_char_t cpcnv_temp[4096];
 static host_cnv_char_t cpcnv_ltemp[4096];
 host_cnv_char_t *CodePageGuestToHost(const char *s);
@@ -676,7 +676,14 @@ bool isemptyhit(uint16_t code) {
     }
 }
 
-bool CodePageHostToGuestUTF16(char *d/*CROSS_LEN*/,const uint16_t *s/*CROSS_LEN*/) {
+/* The names that the rest of the file (and DOSBox-X) uses are in dos_utf8names.cpp: they call these _Core functions, and with
+ * the option "utf8 file names" keep the characters that the code page lacks in the escape form "{U+XXXX}" instead of failing. */
+bool CodePageHostToGuestUTF16(char *d/*CROSS_LEN*/,const uint16_t *s/*CROSS_LEN*/);
+bool CodePageHostToGuestUTF8(char *d/*CROSS_LEN*/,const char *s/*CROSS_LEN*/);
+bool CodePageGuestToHostUTF16(uint16_t *d/*CROSS_LEN*/,const char *s/*CROSS_LEN*/);
+bool CodePageGuestToHostUTF8(char *d/*CROSS_LEN*/,const char *s/*CROSS_LEN*/);
+
+bool CodePageHostToGuestUTF16_Core(char *d/*CROSS_LEN*/,const uint16_t *s/*CROSS_LEN*/) {
     if (altcp && dos.loaded_codepage == altcp) return String_HOST_TO_SBCS_UTF16<uint16_t>(d,s,altcp_to_unicode,sizeof(altcp_to_unicode)/sizeof(altcp_to_unicode[0]));
     if (customcp && dos.loaded_codepage == customcp) return String_HOST_TO_SBCS_UTF16<uint16_t>(d,s,customcp_to_unicode,sizeof(customcp_to_unicode)/sizeof(customcp_to_unicode[0]));
     switch (dos.loaded_codepage) {
@@ -774,7 +781,7 @@ bool CodePageHostToGuestUTF16(char *d/*CROSS_LEN*/,const uint16_t *s/*CROSS_LEN*
     }
 }
 
-bool CodePageHostToGuestUTF8(char *d/*CROSS_LEN*/,const char *s/*CROSS_LEN*/) {
+bool CodePageHostToGuestUTF8_Core(char *d/*CROSS_LEN*/,const char *s/*CROSS_LEN*/) {
     if (altcp && dos.loaded_codepage == altcp) return String_HOST_TO_SBCS_UTF8<uint16_t>(d,s,altcp_to_unicode,sizeof(altcp_to_unicode)/sizeof(altcp_to_unicode[0]));
     if (customcp && dos.loaded_codepage == customcp) return String_HOST_TO_SBCS_UTF8<uint16_t>(d,s,customcp_to_unicode,sizeof(customcp_to_unicode)/sizeof(customcp_to_unicode[0]));
     switch (dos.loaded_codepage) {
@@ -872,7 +879,7 @@ bool CodePageHostToGuestUTF8(char *d/*CROSS_LEN*/,const char *s/*CROSS_LEN*/) {
     }
 }
 
-bool CodePageGuestToHostUTF16(uint16_t *d/*CROSS_LEN*/,const char *s/*CROSS_LEN*/) {
+bool CodePageGuestToHostUTF16_Core(uint16_t *d/*CROSS_LEN*/,const char *s/*CROSS_LEN*/) {
     if (altcp && dos.loaded_codepage == altcp) return String_SBCS_TO_HOST_UTF16<uint16_t>(d,s,altcp_to_unicode,sizeof(altcp_to_unicode)/sizeof(altcp_to_unicode[0]));
     if (customcp && dos.loaded_codepage == customcp) return String_SBCS_TO_HOST_UTF16<uint16_t>(d,s,customcp_to_unicode,sizeof(customcp_to_unicode)/sizeof(customcp_to_unicode[0]));
     switch (dos.loaded_codepage) {
@@ -970,7 +977,7 @@ bool CodePageGuestToHostUTF16(uint16_t *d/*CROSS_LEN*/,const char *s/*CROSS_LEN*
     }
 }
 
-bool CodePageGuestToHostUTF8(char *d/*CROSS_LEN*/,const char *s/*CROSS_LEN*/) {
+bool CodePageGuestToHostUTF8_Core(char *d/*CROSS_LEN*/,const char *s/*CROSS_LEN*/) {
     if (altcp && dos.loaded_codepage == altcp) return String_SBCS_TO_HOST_UTF8<uint16_t>(d,s,altcp_to_unicode,sizeof(altcp_to_unicode)/sizeof(altcp_to_unicode[0]));
     if (customcp && dos.loaded_codepage == customcp) return String_SBCS_TO_HOST_UTF8<uint16_t>(d,s,customcp_to_unicode,sizeof(customcp_to_unicode)/sizeof(customcp_to_unicode[0]));
     switch (dos.loaded_codepage) {
@@ -1458,6 +1465,34 @@ bool localDrive::FileCreate(DOS_File * * file,const char * name,uint16_t attribu
 		return false;
 	}
 
+#if defined(WIN32)
+    // Apply the requested DOS read-only attribute while preserving the
+    // original writable creation handle
+    if (attributes & DOS_ATTR_READ_ONLY) {
+        const DWORD host_attributes = GetFileAttributesW(host_name);
+        if (host_attributes == INVALID_FILE_ATTRIBUTES ||
+            (!(host_attributes & FILE_ATTRIBUTE_READONLY) &&
+             !SetFileAttributesW(host_name,
+                 (host_attributes & ~FILE_ATTRIBUTE_NORMAL) |
+                 FILE_ATTRIBUTE_READONLY))) {
+            fclose(hand);
+            DOS_SetError(DOSERR_ACCESS_DENIED);
+            return false;
+        }
+    }
+#else
+    if (attributes & DOS_ATTR_READ_ONLY) {
+        struct stat status;
+        if (fstat(fileno(hand), &status) != 0 ||
+            fchmod(fileno(hand), status.st_mode &
+                   ~(S_IWUSR | S_IWGRP | S_IWOTH)) != 0) {
+            fclose(hand);
+            DOS_SetError(DOSERR_ACCESS_DENIED);
+            return false;
+        }
+    }
+#endif
+
 	if(!existing_file) {
 		strcpy(newname,basedir);
 		strcat(newname,name);
@@ -1567,6 +1602,29 @@ bool share(int fd, int mode, uint32_t flags) {
 }
 #endif
 
+// Flush the buffers of the other open handles for the same file, so that they see each other's writes,
+// and return whether there are any
+static bool FlushOtherHandles(uint8_t drive, const char *name, const DOS_File *self, bool writing = false) {
+    if (dos_kernel_disabled) return false;
+    bool found = false;
+    for (uint8_t i = 0; i < DOS_FILES; i++) {
+        DOS_File *file = Files[i];
+        if (file && file != self && file->IsOpen() && file->GetDrive() == drive && file->IsName(name)) {
+            LocalFile *lfp = dynamic_cast<LocalFile*>(file);
+            if (!lfp) continue;
+            found = true;
+            lfp->other_handles = true;
+            lfp->Flush();
+            // a write makes what the other handle has read ahead stale
+            if (writing && file_access_tries<=0) {
+                fseek(lfp->fhandle,ftell(lfp->fhandle),SEEK_SET);
+                fflush(lfp->fhandle);
+            }
+        }
+    }
+    return found;
+}
+
 bool localDrive::FileOpen(DOS_File * * file,const char * name,uint32_t flags) {
     if (nocachedir) EmptyCache();
 
@@ -1595,20 +1653,13 @@ bool localDrive::FileOpen(DOS_File * * file,const char * name,uint32_t flags) {
 
 	//Flush the buffer of handles for the same file. (Betrayal in Antara)
 	uint8_t i,drive=DOS_DRIVES;
-	LocalFile *lfp;
 	for (i=0;i<DOS_DRIVES;i++) {
 		if (Drives[i]==this) {
 			drive=i;
 			break;
 		}
 	}
-    if(!dos_kernel_disabled)
-        for(i = 0; i < DOS_FILES; i++) {
-            if(Files[i] && Files[i]->IsOpen() && Files[i]->GetDrive() == drive && Files[i]->IsName(name)) {
-                lfp = dynamic_cast<LocalFile*>(Files[i]);
-                if(lfp) lfp->Flush();
-            }
-        }
+    FlushOtherHandles(drive, name, nullptr);
 
     // guest to host code page translation
     const host_cnv_char_t* host_name = CodePageGuestToHost(newname);
@@ -1827,6 +1878,13 @@ bool localDrive::FindFirst(const char * _dir,DOS_DTA & dta,bool fcb_findfirst) {
 		ldir[lfn_filefind_handle]=tempDir;
 	}
 
+    auto close_search = [&]() {
+        if(lfn_filefind_handle < LFN_FILEFIND_MAX)
+            FindClose(lfn_filefind_handle);
+        else
+            dirCache.FindClose(id);
+        };
+
 	uint8_t sAttr;
 	dta.GetSearchParams(sAttr,tempDir,false);
 
@@ -1834,7 +1892,8 @@ bool localDrive::FindFirst(const char * _dir,DOS_DTA & dta,bool fcb_findfirst) {
 		// cdroms behave a bit different than regular drives
 		if (sAttr == DOS_ATTR_VOLUME) {
 			dta.SetResult(dirCache.GetLabel(),dirCache.GetLabel(),0,0,0,0,DOS_ATTR_VOLUME);
-			return true;
+            close_search();
+            return true;
 		}
 	} else {
 		if (sAttr == DOS_ATTR_VOLUME) {
@@ -1842,17 +1901,20 @@ bool localDrive::FindFirst(const char * _dir,DOS_DTA & dta,bool fcb_findfirst) {
 //				LOG(LOG_DOSMISC,LOG_ERROR)("DRIVELABEL REQUESTED: none present, returned  NOLABEL");
 //				dta.SetResult("NO_LABEL",0,0,0,DOS_ATTR_VOLUME);
 //				return true;
-				DOS_SetError(DOSERR_NO_MORE_FILES);
+                close_search();
+                DOS_SetError(DOSERR_NO_MORE_FILES);
 				return false;
 			}
 			dta.SetResult(dirCache.GetLabel(),dirCache.GetLabel(),0,0,0,0,DOS_ATTR_VOLUME);
-			return true;
+            close_search();
+            return true;
 		} else if ((sAttr & DOS_ATTR_VOLUME) && (*_dir == 0) && !fcb_findfirst) { 
 			//should check for a valid leading directory instead of 0
 			//exists==true if the volume label matches the searchmask and the path is valid
 			if (WildFileCmp(dirCache.GetLabel(),tempDir)) {
 				dta.SetResult(dirCache.GetLabel(),dirCache.GetLabel(),0,0,0,0,DOS_ATTR_VOLUME);
-				return true;
+                close_search();
+                return true;
 			}
 		}
 	}
@@ -1877,8 +1939,7 @@ bool localDrive::FindNext(DOS_DTA & dta) {
 again:
 	if (!dirCache.FindNext(id,dir_ent,ldir_ent)) {
 		if (lfn_filefind_handle<LFN_FILEFIND_MAX) {
-			ldid[lfn_filefind_handle]=0;
-			ldir[lfn_filefind_handle]="";
+            FindClose(lfn_filefind_handle);
 		}
 		DOS_SetError(DOSERR_NO_MORE_FILES);
 		return false;
@@ -1932,7 +1993,7 @@ again:
 		if (len & 4) find_attr|=DOS_ATTR_SYSTEM;
 	}
 #endif
-	if (~srch_attr & find_attr & DOS_ATTR_DIRECTORY) goto again;
+	if (~srch_attr & (find_attr & (DOS_ATTR_HIDDEN | DOS_ATTR_SYSTEM | DOS_ATTR_DIRECTORY))) goto again;
 
 	/*file is okay, setup everything to be copied in DTA Block */
 	char find_name[DOS_NAMELENGTH_ASCII], lfind_name[LFN_NAMELENGTH+1];
@@ -1948,9 +2009,16 @@ again:
 	strcpy(lfind_name,ldir_entcopy);
 	lfind_name[LFN_NAMELENGTH]=0;
 
-	find_hsize=(uint32_t) (stat_block.st_size / 0x100000000);
-	find_size=(uint32_t) (stat_block.st_size % 0x100000000);
-	const struct tm* time;
+    if(find_attr & DOS_ATTR_DIRECTORY) {
+        find_hsize = 0;
+        find_size = 0;
+    }
+    else {
+        find_hsize = (uint32_t)(stat_block.st_size / 0x100000000);
+        find_size = (uint32_t)(stat_block.st_size % 0x100000000);
+    }
+
+    const struct tm* time;
 	if((time=
 #if defined(__MINGW32__) && !defined(HX_DOS) && !defined(_WIN32_WINDOWS)
 				_localtime64
@@ -1966,6 +2034,26 @@ again:
 	}
 	dta.SetResult(find_name,lfind_name,find_size,find_hsize,find_date,find_time,find_attr);
 	return true;
+}
+
+void localDrive::FindClose(uint16_t handle)
+{
+    if(handle >= LFN_FILEFIND_MAX)
+        return;
+
+    uint16_t id = ldid[handle];
+
+    if(id < MAX_OPENDIRS)
+        dirCache.FindClose(id);
+
+    ldid[handle] = LFN_FILEFIND_NONE;
+    ldir[handle].clear();
+}
+
+/* Release directory searches owned by a process. */
+void localDrive::CloseSearches(uint16_t psp)
+{
+    dirCache.FindCloseByPSP(psp);
 }
 
 void localDrive::remove_special_file_from_disk(const char* dosname, const char* operation) {
@@ -2737,6 +2825,12 @@ localDrive::localDrive(const char * startdir,uint16_t _bytes_sector,uint8_t _sec
 	allocation.free_clusters=_free_clusters;
 	allocation.mediaid=_mediaid;
 	allocation.initfree=0;
+
+    for(unsigned int i = 0; i < LFN_FILEFIND_MAX + 1; i++) {
+        ldid[i] = LFN_FILEFIND_NONE;
+        ldir[i].clear();
+    }
+
     if (freesizecap==2) {
         uint16_t bytes_per_sector,total_clusters,free_clusters;
         uint8_t sectors_per_cluster;
@@ -2795,6 +2889,7 @@ bool LocalFile::Read(uint8_t * data,uint16_t * size) {
         return false;
     }
 #endif
+    if (other_handles) other_handles = FlushOtherHandles(GetDrive(), name, this);
 	if (last_action==WRITE) {
 		if (file_access_tries>0) {
 			off_t pos = lseek(fileno(fhandle),0,SEEK_CUR);
@@ -2848,6 +2943,7 @@ bool LocalFile::Write(const uint8_t * data,uint16_t * size) {
         return false;
     }
 #endif
+    if (other_handles) other_handles = FlushOtherHandles(GetDrive(), name, this, true);
 	if (last_action==READ) {
 		if (file_access_tries>0) {
 			off_t pos = lseek(fileno(fhandle),0,SEEK_CUR);
@@ -3002,6 +3098,7 @@ bool LocalFile::Seek(uint32_t * pos,uint32_t type) {
         return false;
     }
 #endif
+    if (other_handles) other_handles = FlushOtherHandles(GetDrive(), name, this);
 	bool fail;
 	if (file_access_tries>0) fail=lseek(fileno(fhandle),*reinterpret_cast<int32_t*>(pos),seektype)==-1;
 	else fail=fseek(fhandle,*reinterpret_cast<int32_t*>(pos),seektype)!=0;

@@ -494,7 +494,7 @@ fi
 # the frontend's exact path - on the other. Differential (exercised vs quiet
 # must differ) plus native==sandbox==rerecord.
 python3 "$here/tests/gen-testcom.py" "$work/coms" >/dev/null
-python3 "$here/tests/gen-testiso.py" "$work/input.iso" 	JOYTEST.COM="$work/coms/JOYTEST.COM" MOUSETEST.COM="$work/coms/MOUSETEST.COM" VMWTEST.COM="$work/coms/VMWTEST.COM" POSTEST.COM="$work/coms/POSTEST.COM" MODETEST.COM="$work/coms/MODETEST.COM" MICKTEST.COM="$work/coms/MICKTEST.COM" MODEMICK.COM="$work/coms/MODEMICK.COM" PORTTEST.COM="$work/coms/PORTTEST.COM" PORTMICK.COM="$work/coms/PORTMICK.COM" >/dev/null
+python3 "$here/tests/gen-testiso.py" "$work/input.iso" 	JOYTEST.COM="$work/coms/JOYTEST.COM" MOUSETEST.COM="$work/coms/MOUSETEST.COM" VMWTEST.COM="$work/coms/VMWTEST.COM" POSTEST.COM="$work/coms/POSTEST.COM" MODETEST.COM="$work/coms/MODETEST.COM" MICKTEST.COM="$work/coms/MICKTEST.COM" MODEMICK.COM="$work/coms/MODEMICK.COM" PORTTEST.COM="$work/coms/PORTTEST.COM" PORTMICK.COM="$work/coms/PORTMICK.COM" FPUXTEST.COM="$work/coms/FPUXTEST.COM" >/dev/null
 inputframes=500
 inputleg() {
 	name="$1"; cmd="$2"; joyflag="$3"; exflag="${4:---exercise}"
@@ -711,6 +711,41 @@ elif [ "$ptMick" != "0000 0000 0000 0000" ]; then
 	echo "FAIL input:pointer-port (a reader of the port still got relative motion: $ptMick)"; fail=1
 else
 	echo "PASS input:pointer-port (\"CP\" and X<<16|Y, held and moved; a reader gets no relative motion where MICKTEST got $mkPos mickeys)"
+fi
+
+# THE COPROCESSOR'S EXCEPTIONS (chimera#780). Windows 9x hands the FPU and the
+# MMX registers from one program to another lazily: it sets CR0.TS, and the
+# next FPU or MMX instruction must raise #NM so it can swap them in. And a
+# program that unmasks an x87 exception must get it (IRQ 13 in real mode).
+# FPUXTEST.COM counts both. Before DOSBox-X 2026.12.01 the interpreter gave
+# no IRQ 13 (01 01 00) and the recompiler not even the #NM (00 00 00), so two
+# programs sharing the registers trampled each other. Both cores must now give
+# 01 01 01, the MMX value must survive the #NM (5a5a), and the interpreter's
+# two builds must agree.
+fpuxBytes() { # runner core-or-empty settings... -> the 6 bytes at 0:04F0
+	runner="$1"; shift
+	rm -rf "$work/fx"; mkdir -p "$work/fx"
+	if [ "$runner" = native ]; then
+		timeout 900 "$rn" --workdir "$work/fx" --rom "$work/input.iso" --frames 400 "$@" \
+			--type 'd:\fpuxtest.com
+' --ram-slice 0x4F0 6 "$work/fx.bin" >/dev/null 2>&1
+	else
+		timeout 900 "$rw" "$core" --rom "$work/input.iso" --frames 400 "$@" \
+			--type 'd:\fpuxtest.com
+' --ram-slice 0x4F0 6 "$work/fx.bin" >/dev/null 2>&1
+	fi
+	python3 -c "import sys; print(open(sys.argv[1], 'rb').read().hex(' '))" "$work/fx.bin" 2>/dev/null
+}
+fxWant="01 01 01 a5 5a 5a"
+fxNat="$(fpuxBytes native --setting cpuType=pentium_mmx)"
+fxBox="$(fpuxBytes sandbox --setting cpuType=pentium_mmx)"
+fxDyn="$(fpuxBytes sandbox --setting cpuType=pentium_mmx --setting cpuCore=dynamic)"
+if [ "$fxNat" != "$fxWant" ] || [ "$fxBox" != "$fxWant" ]; then
+	echo "FAIL fpu:exceptions (normal core: native $fxNat, sandbox $fxBox; want $fxWant)"; fail=1
+elif [ "$fxDyn" != "$fxWant" ]; then
+	echo "FAIL fpu:exceptions (dynamic core: $fxDyn; want $fxWant)"; fail=1
+else
+	echo "PASS fpu:exceptions (#NM for MMX and x87 under CR0.TS, IRQ 13 for an unmasked x87 exception, on both cores)"
 fi
 
 # USE CHIMERA MOUSE DRIVER (chimera#135). The setting puts the driver disk in

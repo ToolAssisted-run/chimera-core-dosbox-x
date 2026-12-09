@@ -32,6 +32,11 @@
 # endif
 #endif
 
+#if defined(C_DOSBOX_AGENT)
+#include "agent/agent_bridge.h"
+#include "agent/agent_server.h"
+#endif
+
 #ifdef OS2
 # define INCL_DOS
 # define INCL_WIN
@@ -88,6 +93,11 @@ void DOSBox_SetSysMenu(void), GFX_OpenGLRedrawScreen(void), InitFontHandle(void)
 void MenuBrowseProgramFile(void), OutputSettingMenuUpdate(void), aspect_ratio_menu(void), update_pc98_clock_pit_menu(void), AllocCallback1(void), AllocCallback2(void), ToggleMenu(bool pressed);
 extern int tryconvertcp, Reflect_Menu(void);
 bool kana_input = false; // true if a half-width kana was typed
+bool displayMainMenubar = false;
+
+#if defined (LINUX)
+void voodoo_ogl_update_dimensions(void);
+#endif
 
 #if __APPLE__ && __MAC_OS_X_VERSION_MIN_REQUIRED < 101200
 #define IS_OLDMACOS 1 /* FIX_ME: Tested on El Capitan (10.11). If this macro is required for Sierra (10.12), change to 101300 */
@@ -164,6 +174,10 @@ char* revert_escape_newlines(const char* aMessage);
 #include "display2.cpp"
 #endif
 
+#if C_MONITOR
+#include "../monitor/monitor.h"
+#endif
+
 #if (defined __i386__ || defined __x86_64__) && (!defined IS_OLDMACOS && (defined BSD || defined LINUX))
 #include "libs/passthroughio/passthroughio.h" // for dropPrivileges()
 #endif
@@ -207,6 +221,8 @@ Bitu OUTPUT_Metal_SetSize(void);
 void OUTPUT_Metal_Shutdown();
 void OUTPUT_Metal_CheckSourceResolution();
 #endif
+
+std::string working_dir = ""; // Store working directory 
 
 #if defined(WIN32)
 #include "resource.h"
@@ -277,6 +293,7 @@ typedef enum PROCESS_DPI_AWARENESS {
 #include "keyboard.h"
 #include "cpu.h"
 #include "fpu.h"
+#include "logging.h"
 #include "cross.h"
 #include "keymap.h"
 #include "voodoo.h"
@@ -388,6 +405,7 @@ void FormFeed(bool pressed), PrintText(bool pressed);
 void DOSBOX_UnlockSpeed2(bool pressed), DEBUG_Enable_Handler(bool pressed);
 int FileDirExistCP(const char *name), FileDirExistUTF8(std::string &localname, const char *name);
 bool CodePageHostToGuestUTF16(char *d/*CROSS_LEN*/,const uint16_t *s/*CROSS_LEN*/);
+bool RestrictDOSBoxXMenu=false;
 
 #if (defined(WIN32) && !defined(HX_DOS) || defined(LINUX) && C_X11 || defined(MACOSX)) && defined(C_SDL2)
 static std::string ime_text = "";
@@ -776,6 +794,7 @@ void DOS_ShutdownFiles();
 void FreeBIOSDiskList();
 void GFX_ShutDown(void);
 void MAPPER_Shutdown();
+void RENDER_Shutdown();
 void SHELL_Init(void);
 void SHELL_MessagesInit(void);
 void CopyClipboard(int all);
@@ -1234,11 +1253,9 @@ std::string replaceNewlineWithEscaped(const std::string& input) {
         }
         else if (input[i] == '\n'){
             output += "\\n";   // '\n' needs to be replaced to "\\n" 
-            i++;
         }
         //else if (input[i] == '\"'){
         //    output += "\\\"";   // '"' needs to be replaced to "\\\"" 
-        //    i++;
         //}
         else {
             output += input[i];
@@ -1570,7 +1587,7 @@ int menuwidth_atleast(int width) {
 #endif
 
 void HideMenu_mapper_shortcut(bool pressed) {
-    if (!pressed) return;
+    if (!pressed || !displayMainMenubar) return;
 
     ToggleMenu(true);
 
@@ -1910,21 +1927,20 @@ SDL_Window* GFX_SetSDLWindowMode(uint16_t width, uint16_t height, SCREEN_TYPES s
     SDL_SetWindowResizable(sdl.window, SDL2_resize_enable ? SDL_TRUE : SDL_FALSE);
     SDL_WindowFlags flags = SDL_WINDOW_FULLSCREEN_DESKTOP;
 
+    if (GFX_IsFullscreen()) {
+        SDL_DisplayMode displayMode;
+        SDL_GetWindowDisplayMode(sdl.window, &displayMode);
+
 #if C_SDL2
 	/*
 	 * When modeswitching _is_ enabled let's go with sane values.
 	 */
-	bool p_modeswitch = vga.draw.modeswitch_set;
-	if(p_modeswitch) {
+	if(GFX_IsModeswitch()) {
 		flags = SDL_WINDOW_FULLSCREEN;
-		width = sdl.draw.width;
-		height = sdl.draw.height;
+		width = vga.draw.width;
+		height = vga.draw.height;
 	}
 #endif
-
-    if (GFX_IsFullscreen()) {
-        SDL_DisplayMode displayMode;
-        SDL_GetWindowDisplayMode(sdl.window, &displayMode);
 
         displayMode.w = width;
         displayMode.h = height;
@@ -3019,8 +3035,6 @@ void GFX_SwitchFullScreen(void)
     }
 #endif
 #if !defined(HX_DOS)
-    if (sdl.desktop.prevent_fullscreen)
-        return;
 
     if (!sdl.desktop.fullscreen) {/*is GOING fullscreen*/
         UpdateWindowDimensions();
@@ -3135,8 +3149,11 @@ void GFX_SwitchFullScreen(void)
 	if (glide.enabled)
 		GLIDE_ResetScreen();
 	else
-        GFX_ResetScreen();
+	    GFX_ResetScreen();
 
+#if C_OPENGL
+	if (Voodoo_OGL_Active()) voodoo_ogl_update_dimensions();
+#endif
     // set vsync to host
     // NOTE why forcing ???
 #ifdef WIN32
@@ -3200,6 +3217,29 @@ void GFX_PreventFullscreen(bool lockout) {
 #endif
 #endif
     }
+}
+
+bool GFX_GetDisplayMainMenubar(void) {
+    return displayMainMenubar;
+}
+
+void GFX_DisplayMainMenubar(bool lockout) {
+    if (displayMainMenubar != lockout) {
+        displayMainMenubar = lockout;
+#if defined(WIN32)
+        DOSBox_SetSysMenu();
+#if !defined(C_SDL2) && defined(SDL_DOSBOX_X_SPECIAL)
+        SDL1_hax_RemoveMinimize = lockout ? 1 : 0;
+#endif
+#if DOSBOXMENU_TYPE == DOSBOXMENU_HMENU
+        Reflect_Menu();
+#endif
+#endif
+    }
+}
+
+bool GFX_IsModeswitch(void) {
+	return vga.draw.modeswitch_set;
 }
 
 void GFX_RestoreMode(void) {
@@ -3314,7 +3354,7 @@ void GFX_EndUpdate(const uint16_t *changedLines) {
     bool actually_updating = false;
 #endif
     /* don't present our output if 3Dfx is in OpenGL mode */
-    if (sdl.desktop.prevent_fullscreen)
+    if (Voodoo_OGL_Active())
         return;
 
 #if defined(MACOSX) && defined(C_SDL2) && C_METAL
@@ -4539,7 +4579,7 @@ bool GFX_MustActOnResize() {
 void GFX_HandleVideoResize(int width, int height) {
 
     /* don't act if 3Dfx OpenGL emulation is active */
-    if (GFX_GetPreventFullscreen()) {
+    if (Voodoo_OGL_Active()) {
 #if C_OPENGL
         if (new_width == width && new_height == height) return;
         new_width = width;
@@ -4616,7 +4656,15 @@ void GFX_HandleVideoResize(int width, int height) {
      */
     sdl.update_window = false;
     GFX_ResetScreen();
+#if C_OPENGL
+	if( Voodoo_OGL_Active() )
+	    voodoo_ogl_update_dimensions();
+#endif
     sdl.update_window = true;
+
+#if C_OPENGL
+	if(Voodoo_OGL_Active()) voodoo_ogl_update_dimensions();
+#endif
 }
 #else
 static void HandleVideoResize(void * event) {
@@ -4629,7 +4677,7 @@ static void HandleVideoResize(void * event) {
     SDL_ResizeEvent* ResizeEvent = (SDL_ResizeEvent*)event;
 
     /* don't act if 3Dfx OpenGL emulation is active */
-    if (GFX_GetPreventFullscreen()) {
+    if (Voodoo_OGL_Active()) {
 #if C_OPENGL
         if (new_width == ResizeEvent->w && new_height == ResizeEvent->h) return;
         new_width = ResizeEvent->w;
@@ -4789,7 +4837,7 @@ static void HandleMouseMotion(SDL_MouseMotionEvent * motion) {
 	}
 
 #if DOSBOXMENU_TYPE == DOSBOXMENU_SDLDRAW /* SDL drawn menus */
-    if (GFX_GetPreventFullscreen()) {
+    if (Voodoo_OGL_Active()) {
         /* do NOT draw SDL menu in OpenGL mode when 3Dfx emulation is using OpenGL */
     }
     else if (!sdl.mouse.locked && !sdl.desktop.fullscreen && mainMenu.isVisible() && motion->y < mainMenu.menuBox.h && Mouse_GetButtonState() == 0) {
@@ -4971,7 +5019,7 @@ static void HandleMouseButton(SDL_MouseButtonEvent * button, SDL_MouseMotionEven
     std::string munlock;
 
 #if DOSBOXMENU_TYPE == DOSBOXMENU_SDLDRAW /* SDL drawn menus */
-    if (GFX_GetPreventFullscreen()) {
+    if (Voodoo_OGL_Active()) {
         /* do NOT draw SDL menu in OpenGL mode when 3Dfx emulation is using OpenGL */
         mainMenu.menuUserHoverAt = DOSBoxMenu::unassigned_item_handle;
     }
@@ -6150,6 +6198,11 @@ void GFX_Events() {
     }
 #endif
 
+#if C_MONITOR
+	extern std::atomic< void(*)() > Monitor_RunProgram;
+	if( auto monitor_command= Monitor_RunProgram.load() ) monitor_command();
+#endif
+
 #if C_GAMELINK
     if (sdl.desktop.type == SCREEN_GAMELINK) OUTPUT_GAMELINK_InputEvent();
 #endif
@@ -6211,6 +6264,24 @@ void GFX_Events() {
 #if defined(WIN32) && !defined(HX_DOS)
         case SDL_SYSWMEVENT:
             switch( event.syswm.msg->msg.win.msg ) {
+                case WM_KEYDOWN:
+                    if(event.syswm.msg->msg.win.wParam == VK_CANCEL) { // Handle Ctrl+Break (VK_CANCEL) as Pause key
+                        SDL_Event key_event = {};
+                        key_event.type = SDL_KEYDOWN;
+                        key_event.key.keysym.scancode = SDL_SCANCODE_PAUSE;
+                        key_event.key.keysym.sym = SDLK_PAUSE;
+                        SDL_PushEvent(&key_event);
+                    }
+                    break;
+                case WM_KEYUP:
+                    if(event.syswm.msg->msg.win.wParam == VK_CANCEL) { // Handle Ctrl+Break (VK_CANCEL) as Pause key
+                        SDL_Event key_event = {};
+                        key_event.type = SDL_KEYUP;
+                        key_event.key.keysym.scancode = SDL_SCANCODE_PAUSE;
+                        key_event.key.keysym.sym = SDLK_PAUSE;
+                        SDL_PushEvent(&key_event);
+                    }
+                    break;
                 case WM_COMMAND:
                     MSG_WM_COMMAND_handle(/*&*/(*event.syswm.msg));
                     break;
@@ -6218,14 +6289,14 @@ void GFX_Events() {
                     switch (event.syswm.msg->msg.win.wParam) {
                         case ID_WIN_SYSMENU_RESTOREMENU:
                             /* prevent removing the menu in 3Dfx mode */
-                            if (!GFX_GetPreventFullscreen()) {
+                            if (!Voodoo_OGL_Active()) {
                                 DOSBox_SetMenu();
                                 mainMenu.get_item("mapper_togmenu").check(!menu.toggle).refresh_item(mainMenu);
                             }
                             break;
                         case ID_WIN_SYSMENU_TOGGLEMENU:
                             /* prevent removing the menu in 3Dfx mode */
-                            if (!GFX_GetPreventFullscreen())
+                            if (!Voodoo_OGL_Active())
                             {
                                 ToggleMenu(true);
                                 mainMenu.get_item("mapper_togmenu").check(!menu.toggle).refresh_item(mainMenu);
@@ -6329,7 +6400,8 @@ void GFX_Events() {
 #endif
                 SetPriority(sdl.priority.nofocus);
                 GFX_LosingFocus();
-                if( sdl.priority.nofocus != PRIORITY_LEVEL_PAUSE ) {
+                if (sdl.priority.nofocus != PRIORITY_LEVEL_PAUSE &&
+                    static_cast<Section_prop *>(control->GetSection("cpu"))->Get_bool("background throttle")) {
                     CPU_Enable_SkipAutoAdjust();
                 }
                 break;
@@ -6675,14 +6747,14 @@ void GFX_Events() {
                             break;
                         case ID_WIN_SYSMENU_RESTOREMENU:
                             /* prevent removing the menu in 3Dfx mode */
-                            if (!GFX_GetPreventFullscreen()) {
+                            if (!Voodoo_OGL_Active()) {
                                 DOSBox_SetMenu();
                                 mainMenu.get_item("mapper_togmenu").check(!menu.toggle).refresh_item(mainMenu);
                             }
                             break;
                         case ID_WIN_SYSMENU_TOGGLEMENU:
                             /* prevent removing the menu in 3Dfx mode */
-                            if (!GFX_GetPreventFullscreen())
+                            if (!Voodoo_OGL_Active())
                             {
                                 if (menu.toggle) DOSBox_NoMenu(); else DOSBox_SetMenu();
                                 mainMenu.get_item("mapper_togmenu").check(!menu.toggle).refresh_item(mainMenu);
@@ -6765,7 +6837,8 @@ void GFX_Events() {
                         SetPriority(sdl.priority.nofocus);
                         GFX_LosingFocus();
 
-                        if( sdl.priority.nofocus != PRIORITY_LEVEL_PAUSE ) {
+                        if (sdl.priority.nofocus != PRIORITY_LEVEL_PAUSE &&
+                            static_cast<Section_prop *>(control->GetSection("cpu"))->Get_bool("background throttle")) {
                             CPU_Enable_SkipAutoAdjust();
                         }
                     }
@@ -7737,6 +7810,10 @@ bool DOSBOX_parse_argv() {
             fprintf(stderr,"  -log-fileio                             Log file I/O through INT 21h (debug level)\n");
             fprintf(stderr,"  -nolog                                  Do not log anything to log file\n");
             fprintf(stderr,"  -tests                                  Run unit tests to test the DOSBox-X code\n");
+#if defined(C_DOSBOX_AGENT)
+            fprintf(stderr,"  -agent-config <path>                    Load agent configuration from an explicit file\n");
+            fprintf(stderr,"  -agent-self-test                        Verify agent startup and emulation queue behavior\n");
+#endif
             fprintf(stderr,"  -print-ticks                            (Debug) Print emulator time and SDL_GetTicks()\n");
             fprintf(stderr,"  -force-gfx-hardware                     Force render scaler system to act as if GFX_HARDWARE\n");
             fprintf(stderr,"\n");
@@ -7762,6 +7839,14 @@ bool DOSBOX_parse_argv() {
         else if (optname == "log-con") {
             control->opt_log_con = true;
         }
+#if defined(C_DOSBOX_AGENT)
+        else if (optname == "agent-config") {
+            if (!control->cmdline->NextOptArgv(control->opt_agent_config)) return false;
+        }
+        else if (optname == "agent-self-test") {
+            control->opt_agent_self_test = true;
+        }
+#endif
         else if (optname == "nolog") {
             control->opt_nolog = true;
         }
@@ -7996,22 +8081,65 @@ bool DOSBOX_parse_argv() {
         control->cmdline->GetCurrentArgv(tmp);
         trim(tmp);
         localname = tmp;
-        int rescp = FileDirExistCP(tmp.c_str()), resutf8 = rescp||!tmp.size()?0:FileDirExistUTF8(localname, tmp.c_str());
+        std::string args;
+        size_t argpos = std::string::npos;
+        size_t p = 0;
+        while((p = tmp.find('.', p)) != std::string::npos) {
+            size_t end = p + 4;
+            if((end == tmp.size() || tmp[end] == ' ') &&
+                (!strcasecmp(tmp.substr(p, 4).c_str(), ".bat") ||
+                    !strcasecmp(tmp.substr(p, 4).c_str(), ".exe") ||
+                    !strcasecmp(tmp.substr(p, 4).c_str(), ".com"))) {
+                argpos = end;
+            }
+            p = end;
+        }
+        if(argpos != std::string::npos && argpos < tmp.size()) {
+            args = tmp.substr(argpos);
+            trim(args);
+            localname = tmp.substr(0, argpos);
+            trim(localname);
+            
+        }
+        int rescp = FileDirExistCP(localname.c_str()), resutf8 = rescp || !localname.size() ? 0 : FileDirExistUTF8(localname, localname.c_str());
         if (!rescp && resutf8) {
             tmp = localname;
             rescp = resutf8;
         }
         const char *ext = strrchr(tmp.c_str(),'.'); /* if it looks like a file... with an extension */
+        if(ext != NULL && (!strcasecmp(ext, ".bat") || !strcasecmp(ext, ".exe") || !strcasecmp(ext, ".com"))) {
+                        /* no arguments */
+        }
+        else if(ext != NULL) {
+            const char* space = strchr(ext, ' ');
+            if(space != NULL && (size_t)(space - ext) == 4) {
+                localname = tmp.substr(0, space - tmp.c_str());
+                ext = strrchr(localname.c_str(), '.');
+            }
+        }
         if (rescp) {
             if (rescp == 2 || (ext != NULL && rescp == 1 && (!strcasecmp(ext,".zip") || !strcasecmp(ext,".7z")))) {
                 control->auto_bat_additional.push_back("@mount c: \""+tmp+"\" -nl");
                 control->cmdline->EatCurrentArgv();
                 continue;
             } else if (ext != NULL && rescp == 1 && (!strcasecmp(ext,".bat") || !strcasecmp(ext,".exe") || !strcasecmp(ext,".com"))) { /* .BAT files given on the command line trigger automounting C: to run it */
+                // FIX_ME: Should we mount the directory of the executable to C:? (Code currently disabled)
+                /**
+                std::string mountpath = ".";
+                size_t pos = tmp.find_last_of("\\/");
+                if(pos != std::string::npos) {
+                    mountpath = tmp.substr(0, pos);
+                    if(mountpath.empty()) mountpath = "\\";
+                }
+                control->auto_bat_additional.push_back("@mount c: \"" + mountpath + "\" -nl"); // mount the directory of the executable to C:
+                */
                 control->auto_bat_additional.push_back(tmp);
                 control->cmdline->EatCurrentArgv();
                 continue;
             }
+        }
+        else if(ext != NULL && (!strcasecmp(ext, ".bat") || !strcasecmp(ext, ".exe") || !strcasecmp(ext, ".com"))) {
+            LOG_MSG("WARNING: Executable specified on the command line was not found and ignored: %s\n", localname.c_str());
         }
 
         control->cmdline->NextArgv();
@@ -8069,6 +8197,7 @@ void SBLASTER_Init();
 void GUS_Init();
 void IMFC_Init();
 void INNOVA_Init();
+void WSS_Init();
 void PCSPEAKER_Init();
 void TANDYSOUND_Init();
 void DISNEY_Init();
@@ -8094,7 +8223,9 @@ void DOS_KeyboardLayout_Init();
 void CDROM_Image_Init();
 void MSCDEX_Init();
 void DRIVES_Init();
+#if !defined(OSFREE)
 void IPX_Init();
+#endif
 void IDE_Init();
 void NE2K_Init();
 void FDC_Primary_Init();
@@ -8639,6 +8770,9 @@ int _main(int argc, char* argv[]) SDL_MAIN_NOEXCEPT {
     CommandLine com_line(argc,argv);
     Config myconf(&com_line);
     bool saved_opt_test;
+#if defined(C_DOSBOX_AGENT)
+    dosbox_agent::AgentServer agent_server;
+#endif
 
     srand(time(NULL));
 
@@ -8669,6 +8803,34 @@ int _main(int argc, char* argv[]) SDL_MAIN_NOEXCEPT {
     /* -- Early logging init, in case these details are needed to debug problems at this level */
     /*    If --early-debug was given this opens up logging to STDERR until Log::Init() */
     LOG::EarlyInit();
+
+#if defined(C_DOSBOX_AGENT)
+    if (control->opt_agent_self_test && control->opt_agent_config.empty()) {
+        LOG_MSG("Agent self-test requires --agent-config <path>");
+        return 1;
+    }
+    if (!control->opt_agent_config.empty()) {
+        std::string agent_error;
+        if (!agent_server.StartFromConfigFile(control->opt_agent_config, &agent_error)) {
+            LOG_MSG("Agent startup failed: %s", agent_error.c_str());
+            return 1;
+        }
+        LOG_MSG("%s", dosbox_agent::AGENT_FormatStartupLog(*agent_server.GetConfig()).c_str());
+    }
+    if (control->opt_agent_self_test) {
+        std::string agent_error;
+        if (!dosbox_agent::AGENT_RunQueueSelfTest(&agent_error)) {
+            LOG_MSG("Agent queue self-test failed: %s", agent_error.c_str());
+            return 1;
+        }
+        if (!agent_server.RunProtocolSelfTest(&agent_error)) {
+            LOG_MSG("Agent protocol self-test failed: %s", agent_error.c_str());
+            return 1;
+        }
+        LOG_MSG("Agent self-test completed: success");
+        return 0;
+    }
+#endif
 
     /* -- Init the configuration system and add default values */
     CheckNumLockState();
@@ -8824,51 +8986,107 @@ int _main(int argc, char* argv[]) SDL_MAIN_NOEXCEPT {
 
     configfile = "";
     exepath = GetDOSBoxXPath();
+    std::string config_path = Cross::GetPlatformConfigDir();
     std::string workdiropt = "default";
     std::string workdirdef = "";
+    std::string res_path = Cross::GetPlatformResDir();
+    std::string tmp = Cross::GetPlatformConfigName();
+    std::string config_combined = config_path + tmp;
+    bool default_config = false;
+
     struct stat st;
 
-    control->ParseConfigFile("dosbox-x.conf");
-
     /* wbx: the chimera driver's in-memory conf counts as an existing
-     * dosbox-x.conf - without this the global-config scavenging below runs
-     * and its ClearExtraData() wipes the autoexec lines the memory conf
-     * carried */
-    if (!control->opt_defaultconf && control->config_file_list.empty() && stat("dosbox-x.conf", &st) && stat("dosbox.conf", &st)
-        && chimera_composed_conf() == NULL) {
-        /* load the global config file first */
-        std::string tmp,config_path,config_combined;
+     * dosbox-x.conf, and it is the only one. Load it first; while it exists,
+     * nothing else is searched for and the working-directory pass below is
+     * skipped, because its ClearExtraData() wipes the autoexec lines the
+     * memory conf carried, and its search would read a host user's own
+     * DOSBox-X configuration into the machine. */
+    control->ParseConfigFile("dosbox-x.conf");
+    if (chimera_composed_conf() == NULL) {
 
-        /* -- Parse configuration files */
-        config_path = Cross::GetPlatformConfigDir();
-        tmp = Cross::GetPlatformConfigName();
+    control->ParseConfigFile(config_combined.c_str());
+    if(!control->configfiles.size() && config_combined.size()) {
+        control->PrintConfig(config_combined.c_str()); // create a default userconfig file if it doesn't exist
+    }
+    else {
+        control->ClearExtraData();
+        control->configfiles.clear();
+    }
 
-        if (exepath.size()) {
-            control->ParseConfigFile((exepath + "dosbox-x.conf").c_str());
-            if (!control->configfiles.size()) control->ParseConfigFile((exepath + "dosbox.conf").c_str());
+    if(!control->opt_defaultconf) {
+        if(control->opt_userconf) {
+            control->ParseConfigFile(config_combined.c_str()); // Load the userconfig file if -userconf option is specified on the command line
+            if(control->configfiles.size()) configfile = config_combined;
         }
 
+        if(control->config_file_list.size()) {
+            for(size_t si = 0; si < control->config_file_list.size(); si++) {
+                std::string configfile_path = control->config_file_list[si]; // use config files specified by -conf option on the command line
+                if(!control->config_file_list[si].empty()) control->ParseConfigFile(configfile_path.c_str());
+                if(control->configfiles.size()) configfile = configfile_path;
+            }
+        }
+
+        /* -- Search for configuration files */
+        if(!control->configfiles.size()) {
+            /* First search the current directory */
+            control->ParseConfigFile("dosbox-x.conf");
+            if(control->configfiles.size()) configfile = "dosbox-x.conf";
+            else {
+                control->ParseConfigFile("dosbox.conf");
+                if(control->configfiles.size()) configfile = "dosbox.conf";
+            }
+            if(control->configfiles.size()) {
+                std::string cur_dir = Cross::GetCurDir();
+                configfile = cur_dir + configfile;
+                default_config = true;
+            }
+        }
+
+        /* If conf file not found, search the directory where the executable exists */
+        if (!control->configfiles.size() && exepath.size()) {
+            control->ParseConfigFile((exepath + "dosbox-x.conf").c_str());
+            if(control->configfiles.size()) configfile = exepath + "dosbox-x.conf";
+            else {
+                control->ParseConfigFile((exepath + "dosbox.conf").c_str());
+                if(control->configfiles.size()) configfile = exepath + "dosbox.conf";
+            }
+        }
+
+        /* If conf file still not found, search the userconfig */
         config_combined = config_path + "dosbox-x.conf";
-        if (!control->configfiles.size() && stat(config_combined.c_str(),&st) == 0 && S_ISREG(st.st_mode))
+        if(!control->configfiles.size() && stat(config_combined.c_str(), &st) == 0 && S_ISREG(st.st_mode)) {
             control->ParseConfigFile(config_combined.c_str());
+            if(control->configfiles.size()) configfile = config_combined;
+        }
+        config_combined = config_path + "dosbox.conf";
+        if(!control->configfiles.size() && stat(config_combined.c_str(), &st) == 0 && S_ISREG(st.st_mode)) {
+            control->ParseConfigFile(config_combined.c_str());
+            if(control->configfiles.size()) configfile = config_combined;
+        }
 
         config_combined = config_path + tmp;
-        if (!control->configfiles.size() && stat(config_combined.c_str(),&st) == 0 && S_ISREG(st.st_mode))
+        if (!control->configfiles.size() && stat(config_combined.c_str(),&st) == 0 && S_ISREG(st.st_mode)) {
             control->ParseConfigFile(config_combined.c_str());
+            if(control->configfiles.size()) configfile = config_combined;
+        }
+    }
 
-        if (control->configfiles.size()) configfile = control->configfiles.front();
-
-        Section_prop *section = static_cast<Section_prop *>(control->GetSection("dosbox"));
+    if(control->configfiles.size()) {
+        Section_prop* section = static_cast<Section_prop*>(control->GetSection("dosbox"));
         workdiropt = section->Get_string("working directory option");
         workdirdef = section->Get_path("working directory default")->realpath;
         std::string resolvestr = section->Get_string("resolve config path");
-        resolveopt = resolvestr=="true"||resolvestr=="1"?1:(resolvestr=="dosvar"?2:(resolvestr=="tilde"?3:0));
-        void ResolvePath(std::string& in);
+        resolveopt = resolvestr == "true" || resolvestr == "1" ? 1 : (resolvestr == "dosvar" ? 2 : (resolvestr == "tilde" ? 3 : 0));
+        void ResolvePath(std::string & in);
         ResolvePath(workdirdef);
 
         control->ClearExtraData();
         control->configfiles.clear();
+        // LOG_MSG("working directory default=%s, working directory option=%s", workdiropt.c_str(), workdirdef.c_str());
     }
+    } /* wbx: chimera_composed_conf() == NULL */
 
     if (workdiropt == "prompt" && control->opt_promptfolder < 0) control->opt_promptfolder = 1;
     else if (((workdiropt == "custom" && !control->opt_used_defaultdir) || workdiropt == "force") && workdirdef.size()) {
@@ -8878,13 +9096,12 @@ int _main(int argc, char* argv[]) SDL_MAIN_NOEXCEPT {
         control->opt_used_defaultdir = true;
         usecfgdir = false;
     } else if (workdiropt == "userconfig") {
-        std::string config_path;
-        config_path = Cross::GetPlatformConfigDir();
         if (config_path.size()) {
             if (chdir(config_path.c_str()) == -1) {
                 LOG(LOG_GUI, LOG_ERROR)("sdlmain.cpp main() failed to change directories for workdiropt 'userconfig'.");
             }
         }
+        control->opt_promptfolder = 0;
         control->opt_used_defaultdir = true;
         usecfgdir = false;
     } else if (workdiropt == "program") {
@@ -8894,15 +9111,17 @@ int _main(int argc, char* argv[]) SDL_MAIN_NOEXCEPT {
                 LOG(LOG_GUI, LOG_ERROR)("sdlmain.cpp main() failed to change directories for workdiropt 'program'.");
             }
         }
+        control->opt_promptfolder = 0;
         control->opt_used_defaultdir = true;
         usecfgdir = false;
     } else if (workdiropt == "config") {
+        control->opt_promptfolder = 0;
         control->opt_used_defaultdir = true;
         usecfgdir = true;
     }
 
     /* default do not prompt if -set, -conf, -userconf, -defaultconf, or -defaultdir is used */
-    if (control->opt_promptfolder < 0 && (!control->config_file_list.empty() || !control->opt_set.empty() || control->opt_userconf || control->opt_defaultconf || control->opt_used_defaultdir || control->opt_fastlaunch || control->opt_test || workdiropt == "noprompt")) {
+    if (control->opt_promptfolder < 0 && (!control->config_file_list.empty() || control->opt_userconf || !control->opt_set.empty() || control->opt_defaultconf || control->opt_used_defaultdir || control->opt_fastlaunch || control->opt_test || workdiropt == "noprompt")) {
         control->opt_promptfolder = 0;
     }
 
@@ -8911,49 +9130,27 @@ int _main(int argc, char* argv[]) SDL_MAIN_NOEXCEPT {
 
 #if defined(MACOSX) || defined(LINUX) || (defined(WIN32) && !defined(HX_DOS))
     {
-        char cwd[512] = ".";
-        // if(getcwd(cwd, sizeof(cwd) - 1) == NULL) {
-        //     LOG(LOG_GUI, LOG_ERROR)("sdlmain.cpp main() failed to get the current working directory.");
-        // }
-
-        if(control->opt_promptfolder < 0) {
-#if !defined(MACOSX)
-            struct stat st;
-
-            /* if dosbox.conf or dosbox-x.conf already exists in the current working directory, then skip folder prompt */
-            if(stat("dosbox-x.conf", &st) == 0 || stat("dosbox.conf", &st) == 0) {
-                if(S_ISREG(st.st_mode)) {
-                    control->opt_promptfolder = 0;
-                }
-            }
-#endif
-            std::string res_path;
-            res_path = Cross::GetPlatformResDir();
-            if(stat((res_path + "dosbox-x.conf").c_str(), &st) == 0) {
-                if(S_ISREG(st.st_mode)) {
-                    control->opt_promptfolder = 0;
-                }
-            }
-        }
-
 #if defined(WIN32)
         /* A Windows application cannot detect with isatty() if run from the command prompt.
         *  isatty() returns true even though STDIN/STDOUT/STDERR do not exist even if run from the command prompt. */
         if (control->opt_promptfolder < 0)
-            control->opt_promptfolder = 1;
+            control->opt_promptfolder = !default_config ? 1 : 0;
 #else
         // std::unique_ptr<char[]> cwd(new char[PATH_MAX]);
         // // char cwd[512] = ".";
         // if (control->opt_promptfolder < 0 && getcwd(cwd.get(), PATH_MAX) != nullptr)
         //     control->opt_promptfolder = (!isatty(0) || !strcmp(cwd.get(), "/")) ? 1 : 0;
 #endif
-        if (control->opt_promptfolder == 1 && workdiropt == "default" && workdirdef.size()) {
+        if (control->opt_promptfolder == 1 && (workdiropt == "default" || workdiropt == "autoprompt") && workdirdef.size()) {
             control->opt_promptfolder = 0;
             if(chdir(workdirdef.c_str()) == -1) {
                 LOG(LOG_GUI, LOG_ERROR)("sdlmain.cpp main() failed to change directories for workdiropt 'default'.");
+                control->opt_promptfolder = 1;
             }
-            control->opt_used_defaultdir = true;
-            usecfgdir = false;
+            else {
+                control->opt_used_defaultdir = true;
+                usecfgdir = false;
+            }
         }
 
         /* When we're run from the Finder, the current working directory is often / (the
@@ -9058,18 +9255,20 @@ int _main(int argc, char* argv[]) SDL_MAIN_NOEXCEPT {
                     return 1;
                 }
 #endif
-                LOG_MSG("User selected folder '%s', making that the current working directory.\n",path.c_str());
+#if defined(WIN32) && !defined(HX_DOS)
+                int len = WideCharToMultiByte(CP_UTF8, 0, path.c_str(), -1, nullptr, 0, nullptr, nullptr);
+                std::string utf8(len - 1, '\0');
+                WideCharToMultiByte(CP_UTF8, 0, path.c_str(), -1, &utf8[0], len, nullptr, nullptr);
+                LOG_MSG("User selected folder '%s', making that the current working directory.", utf8.c_str());
+#else
+                LOG_MSG("User selected folder '%s', making that the current working directory.", path.c_str());
+#endif 
                 control->opt_used_defaultdir = true;
             }
         }
     }
 #endif
-    std::string tmp, config_path, res_path, config_combined;
     /* -- Parse configuration files */
-    config_path = Cross::GetPlatformConfigDir();
-    res_path = Cross::GetPlatformResDir();
-    tmp = Cross::GetPlatformConfigName();
-    config_combined = config_path + tmp;
     {
 
 #if defined(WIN32) && !defined(C_SDL2) && !defined(HX_DOS) && !defined(_WIN32_WINDOWS)
@@ -9107,9 +9306,10 @@ int _main(int argc, char* argv[]) SDL_MAIN_NOEXCEPT {
             }
         }
 
-        /* -- -- first the user config file */
+        tmp = Cross::GetPlatformConfigName();
+        config_combined = config_path + tmp;
+        /* -- -- first handle the -userconf option */
         if (control->opt_userconf || workdirsave>0) {
-
             LOG(LOG_MISC,LOG_DEBUG)("Loading config file according to -userconf from %s",config_combined.c_str());
             control->ParseConfigFile(config_combined.c_str());
             if (!control->configfiles.size()) {
@@ -9122,7 +9322,6 @@ int _main(int argc, char* argv[]) SDL_MAIN_NOEXCEPT {
                         tsec->HandleInputline("working directory option=autoprompt");
                 }
                 //Try to create the userlevel configfile.
-                config_path = Cross::CreatePlatformConfigDir();
 
                 LOG(LOG_MISC,LOG_DEBUG)("Attempting to write config file according to -userconf, to %s",config_combined.c_str());
                 if (control->PrintConfig(config_combined.c_str())) {
@@ -9159,15 +9358,10 @@ int _main(int argc, char* argv[]) SDL_MAIN_NOEXCEPT {
         }
 
     if (!control->opt_defaultconf) {
-        /* -- -- if none found, use dosbox-x.conf or dosbox.conf */
-        std::string cur_dir = ".";
-        // std::unique_ptr<char[]> cwd(new char[PATH_MAX]);
-        // if(getcwd(cwd.get(), PATH_MAX) != nullptr) {
-        //     cur_dir = std::string(cwd.get()) + CROSS_FILESPLIT;
-        // }
-        // else {
-            // cur_dir.clear();
-        // }
+        /* -- -- if -userconf and -conf option not found, search for conf files */
+        /* Current directory -> Program directory -> User config directory      */
+
+        std::string cur_dir = Cross::GetCurDir();
         const std::string config_paths[] = {
             cur_dir + "dosbox-x.conf",
             cur_dir + "dosbox.conf",
@@ -9175,6 +9369,7 @@ int _main(int argc, char* argv[]) SDL_MAIN_NOEXCEPT {
             exepath.empty() ? "" : exepath + "dosbox.conf",
             res_path.empty() ? "": res_path + "dosbox-x.conf", /* resource level conf */
             config_path.empty() ? "" : config_path + "dosbox-x.conf", /* user level conf */
+            config_path.empty() ? "" : config_path + "dosbox.conf", /* user level conf */
             config_combined /* user level conf (default name)*/
         };
 
@@ -9477,6 +9672,7 @@ int _main(int argc, char* argv[]) SDL_MAIN_NOEXCEPT {
 		}
 
     {
+        /**
         Section_prop *section = static_cast<Section_prop *>(control->GetSection("dosbox"));
         workdiropt = section->Get_string("working directory option");
         workdirdef = section->Get_path("working directory default")->realpath;
@@ -9489,8 +9685,6 @@ int _main(int argc, char* argv[]) SDL_MAIN_NOEXCEPT {
                 LOG(LOG_GUI, LOG_ERROR)("sdlmain.cpp main() failed to change directories for workdiropt 'custom' or 'force'.");
             }
         } else if (workdiropt == "userconfig") {
-            std::string config_path;
-            config_path = Cross::GetPlatformConfigDir();
             if(config_path.size()) {
                 if(chdir(config_path.c_str()) == -1) {
                     LOG(LOG_GUI, LOG_ERROR)("sdlmain.cpp main() failed to change directories for workdiropt 'userconfig'.");
@@ -9509,35 +9703,36 @@ int _main(int argc, char* argv[]) SDL_MAIN_NOEXCEPT {
                 }
             }
         }
+        */
+        working_dir = Cross::GetCurDir();
+        if(working_dir.empty())
+            LOG(LOG_GUI, LOG_ERROR)("sdlmain.cpp main() failed to get the current working directory.");
+        else
+            LOG_MSG("DOSBox-X's working directory: %s\n", working_dir.c_str());
 
-        char cwd[512] = ".";
-        // if(getcwd(cwd, sizeof(cwd) - 1))
-        //     LOG_MSG("DOSBox-X's working directory: %s\n", cwd);
-        // else
-        //     LOG(LOG_GUI, LOG_ERROR)("sdlmain.cpp main() failed to get the current working directory.");
-
-    const char *imestr = section->Get_string("ime");
-    enableime = !strcasecmp(imestr, "true") || !strcasecmp(imestr, "1");
-    if (!strcasecmp(imestr, "auto")) {
-        const char *machine = section->Get_string("machine");
-        if (!strcasecmp(machine, "pc98") || !strcasecmp(machine, "pc9801") || !strcasecmp(machine, "pc9821") || !strcasecmp(machine, "jega") || strcasecmp(static_cast<Section_prop *>(control->GetSection("dosv"))->Get_string("dosv"), "off")) enableime = true;
-        else {
-            force_conversion = true;
-            int cp=dos.loaded_codepage;
-            if (InitCodePage() && isDBCSCP()) enableime = true;
-            else if (control->opt_langcp) tonoime = true;
-            force_conversion = false;
-            dos.loaded_codepage=cp;
+        Section_prop* section = static_cast<Section_prop*>(control->GetSection("dosbox"));
+        const char *imestr = section->Get_string("ime");
+        enableime = !strcasecmp(imestr, "true") || !strcasecmp(imestr, "1");
+        if (!strcasecmp(imestr, "auto")) {
+            const char *machine = section->Get_string("machine");
+            if (!strcasecmp(machine, "pc98") || !strcasecmp(machine, "pc9801") || !strcasecmp(machine, "pc9821") || !strcasecmp(machine, "jega") || strcasecmp(static_cast<Section_prop *>(control->GetSection("dosv"))->Get_string("dosv"), "off")) enableime = true;
+            else {
+                force_conversion = true;
+                int cp=dos.loaded_codepage;
+                if (InitCodePage() && isDBCSCP()) enableime = true;
+                else if (control->opt_langcp) tonoime = true;
+                force_conversion = false;
+                dos.loaded_codepage=cp;
 #if defined (WIN32)
-            if (!enableime&&!tonoime) {
-                const Section_prop* section = static_cast<Section_prop*>(control->GetSection("dos"));
-                const char * layoutname=section->Get_string("keyboardlayout");
-                WORD cur_kb_layout = LOWORD(GetKeyboardLayout(0));
-                if (!strcmp(layoutname, "jp") || !strcmp(layoutname, "ko") || !strcmp(layoutname, "cn") || !strcmp(layoutname, "tw") || !strcmp(layoutname, "hk") || !strcmp(layoutname, "zh") || !strcmp(layoutname, "zhs") || !strcmp(layoutname, "zht") || (!strcmp(layoutname, "auto") && (cur_kb_layout == 1028 || cur_kb_layout == 1041 || cur_kb_layout == 1042 || cur_kb_layout == 2052 || cur_kb_layout == 3076))) enableime = true;
-            }
+                if (!enableime&&!tonoime) {
+                    const Section_prop* section = static_cast<Section_prop*>(control->GetSection("dos"));
+                    const char * layoutname=section->Get_string("keyboardlayout");
+                    WORD cur_kb_layout = LOWORD(GetKeyboardLayout(0));
+                    if (!strcmp(layoutname, "jp") || !strcmp(layoutname, "ko") || !strcmp(layoutname, "cn") || !strcmp(layoutname, "tw") || !strcmp(layoutname, "hk") || !strcmp(layoutname, "zh") || !strcmp(layoutname, "zhs") || !strcmp(layoutname, "zht") || (!strcmp(layoutname, "auto") && (cur_kb_layout == 1028 || cur_kb_layout == 1041 || cur_kb_layout == 1042 || cur_kb_layout == 2052 || cur_kb_layout == 3076))) enableime = true;
+                }
 #endif
+            }
         }
-    }
 #if defined(WIN32) && !defined(HX_DOS) && !defined(_WIN32_WINDOWS)
         if (!enableime&&!tonoime) ImmDisableIME((DWORD)(-1));
 #endif
@@ -9972,6 +10167,7 @@ int _main(int argc, char* argv[]) SDL_MAIN_NOEXCEPT {
         IDE_Init();
         IMFC_Init();
         INNOVA_Init();
+        WSS_Init();
         BIOS_Init();
         INT10_Init();
         SERIAL_Init();
@@ -10038,8 +10234,10 @@ int _main(int argc, char* argv[]) SDL_MAIN_NOEXCEPT {
         EMS_Init();
 #endif
         AUTOEXEC_Init();
-#if C_IPX
+#if !defined(OSFREE)
+# if C_IPX
         IPX_Init();
+# endif
 #endif
         MSCDEX_Init();
         CDROM_Image_Init();
@@ -10334,6 +10532,16 @@ int _main(int argc, char* argv[]) SDL_MAIN_NOEXCEPT {
             }
             else
                 DOSBox_NoMenu();
+
+            section = static_cast<Section_prop *>(control->GetSection("dosbox"));
+            assert(section != NULL);
+
+#if C_MONITOR 
+				std::string mon_sock = section->Get_string("monitor socket");
+				if ( Monitor::StartMonitor( mon_sock ) ) {
+    				LOG_MSG( "MONITOR: Unable to open Monitor Console on... %s\n", mon_sock.c_str() );
+				}
+#endif
 
 #if defined(WIN32) && !defined(C_SDL2)
             if (maximize && !TTF_using() && !GFX_IsFullscreen()) ShowWindow(GetHWND(), SW_MAXIMIZE);
@@ -10811,6 +11019,7 @@ fresh_boot:
         CPU_Core_Dyn_X86_Shutdown();
 #endif
         FreeBIOSDiskList();
+        RENDER_Shutdown();
         MAPPER_Shutdown();
         VFILE_Shutdown();
         PROGRAMS_Shutdown();
@@ -10858,6 +11067,11 @@ fresh_boot:
 	}
 #endif
 
+#if defined(C_DOSBOX_AGENT)
+        agent_server.Stop();
+        dosbox_agent::AGENT_BridgeShutdown();
+#endif
+
         LOG::Exit();
 
 #if DOSBOXMENU_TYPE == DOSBOXMENU_HMENU && defined(WIN32) && !defined(HX_DOS) && (!defined(C_SDL2) && defined(SDL_DOSBOX_X_SPECIAL) || defined(C_SDL2))
@@ -10875,6 +11089,7 @@ fresh_boot:
 #if defined(C_SDL2)
         SDL_CDROMQuit();
 #endif
+
         SDL_Quit();//Let's hope sdl will quit as well when it catches an exception
 
 #if defined(WIN32) && !defined(HX_DOS) && !defined(_WIN32_WINDOWS)
@@ -10951,8 +11166,14 @@ bool TTF_using(void) {
 }
 
 bool Get_Custom_SaveDir(std::string& savedir) {
-    if (custom_savedir.length() != 0) {
-        savedir=custom_savedir;
+    if(custom_savedir.length() != 0) {
+        if(Cross::IsPathAbsolute(custom_savedir)) {
+            savedir = custom_savedir; // use the absolute path as is
+        }
+        else {
+            savedir = working_dir + CROSS_FILESPLIT + custom_savedir;
+        }
+        LOG(LOG_MISC, LOG_DEBUG)("savestate: Set custom save directory to: %s", savedir.c_str());
         return true;
     }
     return false;
@@ -10972,7 +11193,7 @@ void GUI_ResetResize(bool pressed) {
     userResizeWindowWidth = 0;
     userResizeWindowHeight = 0;
 
-    if (GFX_GetPreventFullscreen())
+    if (Voodoo_OGL_Active())
         return;
 
     if (sdl.updating && !GFX_MustActOnResize()) {

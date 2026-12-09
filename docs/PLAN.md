@@ -11,8 +11,10 @@ re-implementation.
 
 ## Upstream base
 
-- Rebase target: **dosbox-x-v2026.08.02** (784240ad), the latest release,
-  vendored unmodified as the submodule `extern/dosbox-x`.
+- Upstream version: **dosbox-x-v2026.12.01** (9a9f97e9), vendored unmodified
+  as the submodule `extern/dosbox-x`. It was dosbox-x-v2026.08.02 (784240ad)
+  until 2026-12-09; "Moving to DOSBox-X 2026.12.01" at the end of this file
+  says what the move changed.
 - The wbx modifications are the diff `9215f53..origin/wbx` of
   TASEmulators/dosbox-x (local reference checkout:
   `~/BizHawk/waterbox/dosbox/dosbox-x`). They are carried here as `patches/`:
@@ -1094,3 +1096,165 @@ disks: the grey bars went from 0, 16, 32, 48, 69, ... to 0, 17, 34, 51,
 The gate (36/0) and the window tests (4/0) pass. No test of the core checks
 PC-98 drawing; these were measured by hand.
 
+## Moving to DOSBox-X 2026.12.01 (2026-12-09, chimera#780)
+
+Asked for in chimera#780 for a TAS of The Need for Speed II SE on Windows 98
+SE: on the old version, the reporter says, Windows and the game trample each
+other's MMX registers (MM0-MM7), so Outcast crashes and Need for Speed II SE
+has no sound. Upstream's notes for 2026.10.01 and 2026.12.01 describe the
+fixes: the processor now raises the exceptions a multitasking system needs to
+share the FPU and MMX registers between programs, on the interpreter and on
+the recompiler.
+
+### How the patches were carried over
+
+Three upstream releases lay between (2026.08.31, 2026.10.01, 2026.12.01). Each
+file in `patches/` was merged three ways (its 2026.08.02 original, our copy,
+the 2026.12.01 file, all with LF line endings): 26 files upstream had not
+touched, 21 merged without a conflict, and the rest were resolved by hand:
+
+- `include/pc98_dac.h`, `src/hardware/vga_pc98_dac.cpp`,
+  `src/hardware/vga_pc98_gdc.cpp`: dropped. Upstream took the PC-98 colour
+  fix of chimera#374 (4-bit levels straight to 8 bits); its copy gives the
+  same levels. `vga_draw.cpp` keeps only the refresh-rate hook, because the
+  underline fix is upstream too. `src/hardware/pic.cpp`: dropped, it only
+  removed a blank line.
+- `src/ints/bios_disk.cpp`: upstream moved every disk image type but the plain
+  one into files of its own (`imagedisk_*.cpp`) and made the sector calls
+  return a typed INT 13h status (`Int13Status`) instead of a byte. The file is
+  upstream's with our changes put back: the drive light, the swap position the
+  driver names, and the memory-file and sparse hard disks, which now return
+  upstream's statuses (out of range is "sector not found", a failed seek
+  "seek failed", a failed read or write "controller failure"; they returned
+  5 for all of them). New patches `imagedisk_vfd.cpp`, `imagedisk_d88.cpp`,
+  `imagedisk_nfd.cpp` and `imagedisk_int13.cpp` carry only the drive light
+  for the types that moved. The old copy also removed one `ret = 0;` from the
+  INT 13h pass-through disk's read; that change was not carried over, the
+  file is upstream's there.
+- `src/gui/sdlmain.cpp`: upstream rewrote how the configuration file is
+  found. Our in-memory configuration is loaded first, and while it exists the
+  search and the working-directory pass are skipped as before, because that
+  pass clears the autoexec lines and would read a host user's own DOSBox-X
+  configuration. `src/misc/cross.cpp`: `Cross::GetCurDir()`, new upstream,
+  answers "none" in this build, native and sandbox alike, so no host path
+  reaches the machine. `menu_callback.cpp` and `xcopy.c` keep "." for the
+  working directory in upstream's new code.
+- `src/hardware/parport/parport.cpp`: the file printer stays out, and so does
+  upstream's new `extlpt` port (a port on the host).
+- `src/ints/mouse.cpp`: `Mouse_AddEvent` stays callable from the driver, with
+  upstream's new rule that it does nothing while a BIOS PS/2 callback is set.
+- `include/mixer.h`, `include/bios_disk.h`, `src/dos/drive_fat.cpp`,
+  `src/ints/bios_vhd.cpp`, `src/debug/debug.cpp`, `src/dos/dos_programs.cpp`:
+  our additions put back into upstream's new text.
+
+The build compiles upstream's new files: the split disk types,
+`bios_int13.cpp`, `fpu_float80.cpp`, `fpu_helpers.cpp`, `dos_utf8names.cpp`,
+the new sound cards (`pas.cpp`, `cs4231.cpp`, `emu8k.cpp`, `wss.cpp`) and
+`vga_s3d.cpp`; and `src/cpu` is on the include path, where upstream's new
+`lock.h` is found. Not compiled: the debugger agent, the network monitor and
+the host printer port, which this core has no use for.
+
+### The PS/2 mouse under Windows
+
+Windows 3.x and 9x drive a PS/2 mouse through the BIOS (INT 15h, C2h). Up to
+2026.08.02 the BIOS handed the driver's motion (`mouse.ps2x/ps2y`) to the
+guest's callback directly. In 2026.12.01 the BIOS turns on the keyboard
+controller's mouse port, and the callback reads its packets and nothing else,
+so the driver's motion stopped reaching Windows at all. The driver now sends
+it as packets (`KEYBOARD_AUX_Event`) whenever that port is on. Upstream scales
+a packet by the resolution the guest set over 16, for a host mouse; the driver
+undoes that, so a Mouse Speed of N is still N counts and moves Windows'
+pointer as far as before.
+
+Measured on the user's Windows 98 SE disk (read only), the 1999 Thinkpad
+preset, one frame of Mouse Speed X 40 at frame 5000, the pointer found by
+comparing the last frame with a run without the move: the old core moved it
+from x 512 to the box 512..642; the new core with the packets unscaled moved
+it to 512..582; with them scaled back, every frame from 1101 to 5199 is the
+old core's. Without the packets (negative control) the pointer did not move.
+
+### The fix, shown: FPUXTEST.COM
+
+`waterbox/tests/gen-testcom.py` gained FPUXTEST.COM, which counts the
+coprocessor exceptions a DOS program gets in real mode: #NM (INT 07h) for an
+MMX instruction and for an x87 instruction run with CR0.TS set, which is how
+Windows 9x hands the FPU and MMX registers from one program to another, and
+IRQ 13 (INT 75h) for an x87 divide by zero the program unmasked. The counts go
+to 0000:04F0, then A5h, then the value MOVD put in MM0, read back after the
+#NM. On a Pentium MMX:
+
+| Core | #NM (MMX) | #NM (x87) | IRQ 13 |
+|---|---|---|---|
+| old, normal | 1 | 1 | 0 |
+| old, dynamic | 0 | 0 | 0 |
+| new, normal | 1 | 1 | 1 |
+| new, dynamic | 1 | 1 | 1 |
+
+Native and sandbox gave the same bytes in every case. So on the old version
+the recompiler never told Windows that a program was about to use registers
+another program had left in the FPU, and neither core delivered an unmasked
+x87 exception. The gate leg `fpu:exceptions` holds the new row on both
+cores; run on the old build it fails (`01 01 00` on the interpreter), and it
+is the only leg that does.
+
+### The reporter's game
+
+The Need for Speed II SE disc is on the test machine (read only, not in this
+repository). A project of the user's Windows 98 SE disk and the disc (1999
+Thinkpad preset, Boot Drive c) was driven through chimera-run by a generated
+movie: Start > Run `D:\AUTORUN.EXE`, the installer (the 3Dfx version and the
+regular one), the regular version from its desktop icon, the intro skipped,
+a race started from the main menu, the accelerator held. The loudest sample
+of each frame was written out by a scratch line in chimera-run (not
+committed). Frames with a sample louder than 100, out of 1900 frames of the
+race:
+
+| Core | old version | new version |
+|---|---|---|
+| normal | 1900 (the race runs) | 1900 (the race runs) |
+| dynamic | 0: the game falls back to the Windows desktop while it loads the race | 1900 (the race runs) |
+
+The 3Dfx version stops the core itself on both versions alike, in `malloc`
+(it writes to address 10h): on the interpreter when the race starts, on the
+recompiler as the game starts. That is not this move's doing and is left for
+an issue of its own.
+
+### What changed for projects made on the old version
+
+- On every run of the gate (74 runs with digests) the video and the sound
+  are the old version's, and all memory domains differ. At the DOS prompt
+  625 bytes of the first 640 KB differ: upstream now puts COMMAND.COM's
+  environment after its PSP (2026.08.31), and a few BIOS data bytes changed.
+  A program typed at the prompt still loads at segment 0813.
+- The user's Windows 98 SE disk, 6000 frames, interpreter: the pictures are
+  the old version's from frame 1101 to the end (the desktop); 94 frames
+  differ before that (the BIOS screens, frames 1 to 70, and a few while
+  Windows starts). The start-up sound reaches the mixer a few samples apart
+  between frames 415 and 1072 (3,773,857 samples in all before, 3,773,856
+  now). On the recompiler the pictures are the old version's from frame 2363.
+- x87 results: 24 values a DOS program computed (sin, cos, tan, atan, log,
+  2^x-1, square root, division, both remainders, scale, a denormal, constants,
+  extract, integer and BCD stores, sincos and the status word) are bit for bit
+  the old version's on both cores on x86-64.
+- So a project made on the old version plays the same where it does not
+  depend on what changed; one that depends on the memory DOS leaves at the
+  prompt, on boot timing or on the FPU exceptions may not, and Windows 9x
+  clicks now reach the guest as keyboard controller packets rather than
+  through the BIOS callback, which was not measured against an old movie.
+
+### The FPU option the request names
+
+The request says to use the dynamic core with "use dynamic core with fpu" set
+to false or auto for Windows 9x games. That option was added in 2026.10.01
+(the recompiler then passed every FPU and MMX instruction to the interpreter
+unless it was set) and removed again in 2026.12.01: upstream's notes say the
+recompilers now always handle x87 and MMX instructions themselves, raising
+the exceptions a multitasking system needs. In 2026.12.01 there is no such
+option to offer, so the core's settings are unchanged; the table above shows
+the recompiler raising those exceptions without one.
+
+Not proved here: Outcast was not run on either version; Need for Speed II SE
+was run only as far as above, and its loss of sound as the reporter
+describes it was not seen on the old version (on the recompiler the game
+quit instead); the aarch64 build was not built or run; and the recompiler
+was not run on another computer.

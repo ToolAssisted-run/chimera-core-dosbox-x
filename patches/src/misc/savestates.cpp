@@ -58,6 +58,7 @@ std::string saveloaderr="";
 void refresh_slots(void);
 void GFX_LosingFocus(void), GFX_ReleaseMouse(void), MAPPER_ReleaseAllKeys(void), resetFontSize(void);
 bool systemmessagebox(char const * aTitle, char const * aMessage, char const * aDialogType, char const * aIconType, int aDefaultButton);
+extern std::string working_dir;
 
 namespace
 {
@@ -181,7 +182,7 @@ namespace
 
 		try
 		{
-			LOG_MSG("Saving state to slot: %d", (int)currentSlot + 1);
+			//LOG_MSG("Saving state to slot: %d", (int)currentSlot + 1);
 			SaveState::instance().save(currentSlot);
 			if (page!=GetGameState()/SaveState::SLOT_COUNT)
 				SetGameState((int)currentSlot);
@@ -206,7 +207,7 @@ namespace
 
 		try
 		{
-			LOG_MSG("Loading state from slot: %d", (int)currentSlot + 1);
+			//LOG_MSG("Loading state from slot: %d", (int)currentSlot + 1);
 			SaveState::instance().load(currentSlot);
 #if defined(USE_TTF)
 			if (ttf.inUse) resetFontSize();
@@ -471,27 +472,18 @@ void SaveState::save(size_t slot) { //throw (Error)
 	int errclose;
 	std::string path;
 	bool Get_Custom_SaveDir(std::string& savedir);
-	if(Get_Custom_SaveDir(path)) {
-		path+=CROSS_FILESPLIT;
-	} else {
-		extern std::string capturedir;
-		const size_t last_slash_idx = capturedir.find_last_of("\\/");
-		if (std::string::npos != last_slash_idx) {
-			path = capturedir.substr(0, last_slash_idx);
-		} else {
-			path = ".";
-		}
-		path+=CROSS_FILESPLIT;
-		path+="save";
-		Cross::CreateDir(path);
-		path+=CROSS_FILESPLIT;
-	}
+	if(!Get_Custom_SaveDir(path)) {
+        path = working_dir + CROSS_FILESPLIT + "save";
+        Cross::CreateDir(path);
+    }
+    path += CROSS_FILESPLIT;
 
 	std::string temp, save2;
 	std::stringstream slotname;
 	slotname << slot+1;
 	temp=path;
 	std::string save=use_save_file&&savefilename.size()?savefilename:temp+slotname.str()+".sav";
+    LOG_MSG("Saving state to slot: %d (%s)", (int)slot + 1, save.c_str());
 
     #ifdef C_LIBZ
 
@@ -625,20 +617,11 @@ void SaveState::load(size_t slot) const { //throw (Error)
 	std::string path;
 	int err;
 	bool Get_Custom_SaveDir(std::string& savedir);
-	if(Get_Custom_SaveDir(path)) {
-		path+=CROSS_FILESPLIT;
-	} else {
-		extern std::string capturedir;
-		const size_t last_slash_idx = capturedir.find_last_of("\\/");
-		if (std::string::npos != last_slash_idx) {
-			path = capturedir.substr(0, last_slash_idx);
-		} else {
-			path = ".";
-		}
-		path += CROSS_FILESPLIT;
-		path +="save";
-		path += CROSS_FILESPLIT;
-	}
+	if(!Get_Custom_SaveDir(path)) {
+        path = working_dir + CROSS_FILESPLIT + "save";
+    }
+    path += CROSS_FILESPLIT;
+
 	std::string temp;
 	temp = path;
 	std::stringstream slotname;
@@ -653,6 +636,7 @@ void SaveState::load(size_t slot) const { //throw (Error)
 		return;
 	}
 	check_slot.close();
+    LOG_MSG("Loading state from slot: %d (%s)", (int)slot + 1, save.c_str());
 
     #ifdef C_LIBZ
 	unz_file_info64 file_info;

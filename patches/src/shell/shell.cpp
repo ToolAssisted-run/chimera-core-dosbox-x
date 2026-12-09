@@ -58,12 +58,15 @@ bool config_shell_prompt_start = false; // at start before running device driver
 bool config_shell_prompt_end = false; // at end after running device drivers
 
 bool shown_welcome = false;
+static bool stdin_redirected;              // status of redirection (false if not redirected)
+static bool stdout_redirected;             // status of redirection (false if not redirected)
 
 extern bool shell_keyboard_flush;
 extern bool dos_shell_running_program, mountwarning, winautorun;
 extern bool startcmd, startwait, startquiet, internal_program;
 extern bool addovl, addipx, addne2k, enableime, showdbcs;
 extern bool halfwidthkana, force_conversion, gbk, uselangcp, chinasea;
+extern bool ctrlbrk, DOS_BreakFlag, DOS_BreakConioFlag;
 extern int enablelfn, msgcodepage, lastmsgcp;
 extern uint16_t countryNo;
 extern unsigned int dosbox_shell_env_size;
@@ -76,6 +79,12 @@ char char_yes = 'y', char_no = 'n'; // YES NO CHARS in lower case
 uint16_t shell_psp = 0;
 Bitu call_int2e = 0;
 Bitu call_int23 = 0;
+
+#if defined(C_DOSBOX_AGENT)
+uint16_t DOS_ShellGetPSP() {
+	return shell_psp;
+}
+#endif
 
 std::string GetDOSBoxXPath(bool withexe=false);
 const char* DOS_GetLoadedLayout(void);
@@ -97,6 +106,7 @@ void CALLBACK_DeAllocate(Bitu in), DOSBox_ConsolePauseWait();
 void GFX_SetTitle(int32_t cycles, int frameskip, Bits timing, bool paused);
 bool isDBCSCP(), InitCodePage(), isKanji1(uint8_t chr), shiftjis_lead_byte(int c), sdl_wait_on_error(), CheckDBCSCP(int32_t codepage), TTF_using(void);
 void makestdcp950table(), makeseacp951table();
+DOS_Device* DOS_GetCONDevice(void);
 
 #if defined(USE_TTF)
 void ttf_switch_on(bool ss = true), ttf_switch_off(bool ss = true);
@@ -451,6 +461,62 @@ Bitu DOS_Shell::GetRedirection(char *s, char **ifn, char **ofn, char **toc,bool 
 	return num;
 }
 
+DOS_COMMAND_TYPE DOS_Shell::DOS_GetCommandType(const char* command)
+{
+    if(!command || !*command) return DOS_COMMAND_NONE;
+
+    char name[DOS_PATHLENGTH];
+    safe_strncpy(name, command, sizeof(name));
+
+    /* Extract command name */
+    char* p = name;
+
+    if(*p == '"') {
+        p++;
+        char* end = strchr(p, '"');
+        if(!end) return DOS_COMMAND_NONE;
+        memmove(name, p, end - p);
+        name[end - p] = 0;
+    }
+    else {
+        p = strpbrk(name, " \t<>|");
+        if(p) *p = 0;
+    }
+
+    /* Check shell command */
+    DOS_COMMAND_TYPE cmd_type = DOS_IsShellCommand(name);
+    if(cmd_type == DOS_COMMAND_SHELL)
+        return cmd_type;
+    else if(cmd_type == DOS_COMMAND_CALL)
+        return DOS_COMMAND_BATCH;
+
+    /* Check extension */
+    char* ext = strrchr(name, '.');
+    if(ext) {
+        if(!strcasecmp(ext, ".BAT"))
+            return Which(name) ? DOS_COMMAND_BATCH : DOS_COMMAND_NONE;
+        if(!strcasecmp(ext, ".COM"))
+            return Which(name) ? DOS_COMMAND_COM : DOS_COMMAND_NONE;
+        if(!strcasecmp(ext, ".EXE"))
+            return Which(name) ? DOS_COMMAND_EXE : DOS_COMMAND_NONE;
+        return DOS_COMMAND_NONE;
+    }
+
+    /* Search executable extensions */
+    strcat(name, ".COM");
+    if(Which(name)) return DOS_COMMAND_COM;
+
+    name[strlen(name) - 4] = 0;
+    strcat(name, ".EXE");
+    if(Which(name)) return DOS_COMMAND_EXE;
+
+    name[strlen(name) - 4] = 0;
+    strcat(name, ".BAT");
+    if(Which(name)) return DOS_COMMAND_BATCH;
+
+    return DOS_COMMAND_NONE;
+}
+
 class device_TMP : public DOS_Device {
 public:
     std::string str = "";
@@ -506,12 +572,20 @@ void DOS_Shell::ParseLine(char * line) {
 	char * toc = nullptr;
 
 	uint16_t dummy,dummy2;
+    uint16_t saved_stdout = 0xff, saved_stdin = 0xff; 
 	uint32_t bigdummy = 0;
 	bool append;
 	bool normalstdin  = false;	/* whether stdin/out are open on start. */
 	bool normalstdout = false;	/* Bug: Assumed is they are "con"      */
 
-	GetRedirection(line, &in, &out, &toc, &append);
+    DOS_COMMAND_TYPE cmd_type = DOS_GetCommandType(line);
+    if(cmd_type != DOS_COMMAND_BATCH)           // Genuine MS-DOS doesn't redirect batch files
+        GetRedirection(line, &in, &out, &toc, &append);
+    if(out && cmd_type == DOS_COMMAND_NONE) {   // Don't redirect output if command doesn't exist,
+        free(out);                              // but pipes are allowed to redirect output
+        out = nullptr;
+    }
+    /* TO-DO: Handle redirecting inputs */
 
 	if(toc && *trim(toc) == '\0') {
 		SyntaxError(); /* No command to pass output */
@@ -524,13 +598,22 @@ void DOS_Shell::ParseLine(char * line) {
 	if (in || out || toc) {
 		normalstdin  = (psp->GetFileHandle(0) != 0xff);
 		normalstdout = (psp->GetFileHandle(1) != 0xff);
+        if(in && normalstdin) {
+            if(!DOS_DuplicateEntry(0, &saved_stdin))
+                saved_stdin = 0xff;
+        }
+
+        if((out || toc) && normalstdout) {
+            if(!DOS_DuplicateEntry(1, &saved_stdout))
+                saved_stdout = 0xff;
+        }
 	}
 	if (in) {
 		if(DOS_OpenFile(in,OPEN_READ,&dummy)) {	//Test if file exists
 			DOS_CloseFile(dummy);
 			LOG_MSG("SHELL:Redirect input from %s",in);
 			if(normalstdin) DOS_CloseFile(0);	//Close stdin
-			DOS_OpenFile(in,OPEN_READ,&dummy);	//Open new stdin
+            DOS_OpenFile(in, OPEN_READ, &dummy); //Open new stdin
 		} else {
 			WriteOut(!*in?"File open error\n":(dos.errorcode==DOSERR_ACCESS_DENIED?MSG_Get("SHELL_CMD_FILE_ACCESS_DENIED"):"File open error - %s\n"), in);
 			if(in) free(in);
@@ -540,9 +623,11 @@ void DOS_Shell::ParseLine(char * line) {
 		}
 	}
 	bool fail=false;
-	char pipetmp[270];
+    char pipetmp[270];
+    pipetmp[0] = 0;
 	uint16_t fattr;
-	if(toc) {
+    static uint32_t pipeid_counter = 0;
+    if(toc) {
 		// Initialize random number generator
 		initRand();
 
@@ -577,15 +662,28 @@ void DOS_Shell::ParseLine(char * line) {
 		const char* tempEnv = tempPath.c_str();
 
 		// Generate unique pipe file path
-		int pipeid = rand() % 10000;
-		snprintf(pipetmp, sizeof(pipetmp), "%spipe%d.tmp", tempEnv, pipeid);
-	}
+        bool found = false;
 
+        for(uint32_t i = 0; i < 10000; i++) {
+            uint32_t pipeid = pipeid_counter++ % 10000;
+            snprintf(pipetmp, sizeof(pipetmp), "%spipe%u.tmp", tempEnv, (unsigned int)pipeid);
+
+            if(!DOS_GetFileAttr(pipetmp, &fattr)) {
+                found = true;
+                break;
+            }
+        }
+
+        if(!found) pipetmp[0] = 0;
+
+	}
 	DOS_Device *tmpdev = NULL;
 	if (out||toc) {
-		if (out&&toc)
-			WriteOut(!*out?"Duplicate redirection\n":"Duplicate redirection - %s\n", out);
-		LOG_MSG("SHELL:Redirect output to %s",toc?pipetmp:out);
+		//if (out&&toc) WriteOut(!*out?"Duplicate redirection\n":"Duplicate redirection - %s\n", out);
+        LOG_MSG("SHELL:Redirect output to %s",
+            toc ? (*pipetmp ? pipetmp : "(empty pipetmp)") :
+            (out && *out ? out : "(empty out)"));
+
 		if(normalstdout) DOS_CloseFile(1);
 		if(!normalstdin && !in) DOS_OpenFile("con",OPEN_READWRITE,&dummy);
 		bool status = true;
@@ -603,10 +701,17 @@ void DOS_Shell::ParseLine(char * line) {
 			DOS_SetError(DOSERR_ACCESS_DENIED);
 			status = false;
 		} else {
-			bool device=DOS_FindDevice(pipetmp)!=DOS_DEVICES;
-			if (toc&&!device&&DOS_FindFirst(pipetmp, ~DOS_ATTR_VOLUME)&&!DOS_UnlinkFile(pipetmp))
-				fail=true;
-			status = device?false:DOS_OpenFileExtended(toc&&!fail?pipetmp:out,OPEN_READWRITE,DOS_ATTR_ARCHIVE,0x12,&dummy,&dummy2);
+            if(toc && !*pipetmp) {
+                fail = true;
+                status = false;
+            }
+            else {
+                bool device = DOS_FindDevice(pipetmp) != DOS_DEVICES;
+                if(toc && !device && DOS_FindFirst(pipetmp, ~DOS_ATTR_VOLUME) && !DOS_UnlinkFile(pipetmp))
+                    fail = true;
+                status = device ? false : DOS_OpenFileExtended(toc && !fail ? pipetmp : out, OPEN_READWRITE, DOS_ATTR_ARCHIVE, 0x12, &dummy, &dummy2);
+            }
+            if(!bf && status) stdout_redirected = true;
 			bool pipetmp_is_zdrive = strncasecmp(pipetmp, "Z:\\", 3) == 0;
 			if (toc&&(fail||!status)&&(!strchr(pipetmp,'\\')|| pipetmp_is_zdrive)) {
 				Overlay_Drive *da = Drives[0] ? (Overlay_Drive *)Drives[0] : NULL, *dc = Drives[2] ? (Overlay_Drive *)Drives[2] : NULL;
@@ -616,6 +721,21 @@ void DOS_Shell::ParseLine(char * line) {
 						len = 266;
 						pipetmp[len] = 0;
 					}
+                    else if(len == 0) {
+                        bool found = false;
+                        for(uint32_t i = 0; i < 10000; i++) {
+                            uint32_t pipeid = pipeid_counter++ % 10000;
+                            snprintf(pipetmp, sizeof(pipetmp), "pipe%u.tmp", (unsigned int)pipeid);
+
+                            if(!DOS_GetFileAttr(pipetmp, &fattr)) {
+                                found = true;
+                                break;
+                            }
+                        }
+
+                        if(!found)
+                            pipetmp[0] = 0;
+                    }
 					for(int i = len; i >= 0; i--)
 						pipetmp[i + 3] = pipetmp[i];
 					pipetmp[0] = Drives[2] ? 'c' : 'a';
@@ -623,7 +743,17 @@ void DOS_Shell::ParseLine(char * line) {
 					pipetmp[2] = '\\';
 					fail = false;
 				} else if (!tmpdev && pipetmpdev) {
-					char* filename_only = strrchr(pipetmp, '\\');
+                    if(strlen(pipetmp) == 0) {
+                        for(uint32_t i = 0; i < 10000; i++) {
+                            uint32_t pipeid = pipeid_counter++ % 10000;
+                            snprintf(pipetmp, sizeof(pipetmp), "pipe%u.tmp", (unsigned int)pipeid);
+
+                            if(!DOS_DeviceNameExists(pipetmp)) {
+                                break;
+                            }
+                        }
+                    }
+                    char* filename_only = strrchr(pipetmp, '\\');
 					if(!filename_only) filename_only = pipetmp;
 					else filename_only++;
 					char tmpname[270];
@@ -647,6 +777,38 @@ void DOS_Shell::ParseLine(char * line) {
 				else
 					status = DOS_OpenFileExtended(pipetmp, OPEN_READWRITE, DOS_ATTR_ARCHIVE, 0x12, &dummy, &dummy2);
 			}
+
+            bool toc_has_output_redirect = false;
+            if(toc) {
+                bool quote = false;
+                for(const char* p = toc; *p; p++) {
+                    if(*p == '"')
+                        quote = !quote;
+                    else if(!quote && *p == '>') {
+                        toc_has_output_redirect = true;
+                        break;
+                    }
+                }
+            }
+
+            // Do not redirect the left command's output if the pipe command
+            // has its own output redirection, e.g. "echo x > a.txt | more > b.txt".
+            if(toc && out && !toc_has_output_redirect && !fail && status) {
+                DOS_CloseFile(1);
+                status = DOS_OpenFile(out, OPEN_READWRITE, &dummy);
+
+                if(!status) {
+                    status = DOS_CreateFile(out, DOS_ATTR_ARCHIVE, &dummy);
+                }
+
+                if(status && dummy != 1) {
+                    uint16_t new_handle = 1;
+                    bool dup_status = DOS_DuplicateEntry(dummy, &new_handle);
+                    if(dup_status) {
+                        DOS_CloseFile(dummy);
+                    }
+                }
+            }
 		}
 		if(!status && normalstdout) {
 			DOS_OpenFile("con", OPEN_READWRITE, &dummy);							// Read only file, open con again
@@ -676,14 +838,42 @@ void DOS_Shell::ParseLine(char * line) {
 
 	/* Restore handles */
 	if(in) {
-		DOS_CloseFile(0);
-		if(normalstdin) DOS_OpenFile("con",OPEN_READWRITE,&dummy);
-		free(in);
+        if(normalstdin && saved_stdin != 0xff) {
+            if(DOS_ForceDuplicateEntry(saved_stdin, 0)) {
+                DOS_CloseFile(saved_stdin);
+                saved_stdin = 0xff;
+            }
+            else {
+                DOS_CloseFile(saved_stdin);
+                saved_stdin = 0xff;
+                DOS_CloseFile(0);
+                DOS_OpenFile("con", OPEN_READWRITE, &dummy);
+            }
+        }
+        else {
+            DOS_CloseFile(0);
+            if(normalstdin) DOS_OpenFile("con", OPEN_READWRITE, &dummy);
+        }
+        free(in);
 	}
 	if(out||toc) {
 		DOS_CloseFile(1);
 		if(!normalstdin) DOS_OpenFile("con",OPEN_READWRITE,&dummy);
-		if(normalstdout) DOS_OpenFile("con",OPEN_READWRITE,&dummy);
+        if(normalstdout) {
+            if(saved_stdout != 0xff) {
+                if(DOS_ForceDuplicateEntry(saved_stdout, 1)) {
+                    DOS_CloseFile(saved_stdout);
+                    saved_stdout = 0xff;
+                }
+                else {
+                    DOS_CloseFile(saved_stdout);
+                    saved_stdout = 0xff;
+                    DOS_OpenFile("con", OPEN_READWRITE, &dummy);
+                }
+            }
+            else
+                DOS_OpenFile("con", OPEN_READWRITE, &dummy);
+        }
 		if(!normalstdin) DOS_CloseFile(0);
 		if (out) free(out);
 	}
@@ -701,14 +891,44 @@ void DOS_Shell::ParseLine(char * line) {
 		}
 		if (!fail&&DOS_OpenFile(pipetmp, OPEN_READ, &dummy))					// Test if file can be opened for reading
 		{
-			DOS_CloseFile(dummy);
+            uint16_t saved_pipe_stdin = 0xff;
+            bool pipe_stdin_saved = false;
+            bool pipe_stdin_ready = false;
 			if (normalstdin)
-				DOS_CloseFile(0);												// Close stdin
-			DOS_OpenFile(pipetmp, OPEN_READ, &dummy);							// Open new stdin
-			ParseLine(toc);
-			DOS_CloseFile(0);
-			if (normalstdin)
-				DOS_OpenFile("con", OPEN_READWRITE, &dummy);
+                pipe_stdin_saved = DOS_DuplicateEntry(0, &saved_pipe_stdin);	// Close stdin
+            if(!normalstdin || pipe_stdin_saved) {
+                if(normalstdin)
+                    DOS_CloseFile(0);
+
+                if(dummy == 0) {
+                    pipe_stdin_ready = true;
+                }
+                else if(DOS_ForceDuplicateEntry(dummy, 0)) {
+                    pipe_stdin_ready = true;
+                    DOS_CloseFile(dummy);
+                    dummy = 0xff;
+                }
+            }
+            if(pipe_stdin_ready) {
+                ParseLine(toc);
+                //LOG_MSG("SHELL:ParseLine ENTER: this=%p line='%s' pipetmp='%s'",
+                //    (void*)this, line, pipetmp);
+                DOS_CloseFile(0);
+            }
+            if(pipe_stdin_saved) {
+                if(!DOS_ForceDuplicateEntry(saved_pipe_stdin, 0)) {
+                    DOS_CloseFile(saved_pipe_stdin);
+                    DOS_OpenFile("con", OPEN_READWRITE, &dummy);
+                }
+                else {
+                    DOS_CloseFile(saved_pipe_stdin);
+                }
+            }
+            else if(normalstdin && !pipe_stdin_ready) {
+                DOS_OpenFile("con", OPEN_READWRITE, &dummy);
+            }
+            if(dummy != 0xff)
+                DOS_CloseFile(dummy);
 		}
 		else
 			WriteOut("\nFailed to create/open a temporary file for piping. Check the %%TEMP%% variable.\n");
@@ -733,6 +953,7 @@ void DOS_Shell::RunInternal(void) {
 				}
 			}
 			ParseLine(input_line);
+            if (CheckBatchBreak()) continue;
 			if (echo) WriteOut_NoParsing("\n");
 		}
 	}
@@ -1299,10 +1520,19 @@ void DOS_Shell::Run(void) {
 
 		/* do it */
 		if(strlen(input_line)!=0) {
-			if (bf == NULL/*not running a batch file*/ && shell_keyboard_flush) DOS_FlushSTDIN();
-			ParseLine(input_line);
-			if (echo && !bf) WriteOut_NoParsing("\n");
-			if (bf == NULL/*not running a batch file*/ && shell_keyboard_flush) DOS_FlushSTDIN();
+            if(bf == NULL/*not running a batch file*/) {
+                if(shell_keyboard_flush) DOS_FlushSTDIN();
+                stdout_redirected = false;
+                stdin_redirected = false;
+            }
+            ParseLine(input_line);
+            if(CheckBatchBreak()) continue;
+            if (echo && !bf) WriteOut_NoParsing("\n");
+            if(bf == NULL/*not running a batch file*/) {
+                if(shell_keyboard_flush) DOS_FlushSTDIN();
+                stdout_redirected = false;
+                stdin_redirected = false;
+            }
 		}
 	} while (perm||!exit);
 	shellrun=false;
@@ -1310,6 +1540,46 @@ void DOS_Shell::Run(void) {
 
 void DOS_Shell::SyntaxError(void) {
 	WriteOut(MSG_Get("SHELL_SYNTAXERROR"));
+}
+
+bool DOS_Shell::CheckBatchBreak(void) {
+    if(!bf || !ctrlbrk) return false;
+
+    ctrlbrk = false;
+    DOS_BreakFlag = false;
+    DOS_BreakConioFlag = false;
+    std::string prompt = formatString("Terminate batch job (%c/%c)?",
+        (char)toupper(char_yes), (char)toupper(char_no));
+
+    DOS_Device* con = DOS_GetCONDevice();
+    if(!con) {
+        LOG_MSG("CheckBatchBreak: CON device not found, terminating batch file");
+        return true;
+    }
+    uint8_t c, lower_c;
+    uint16_t n = 1;
+    while(!stdout_redirected) {
+        WriteOut(prompt.c_str(), isDBCSCP());
+
+        n = 1;
+        con->Read(&c, &n);
+        if(!n) continue;
+
+        std::string msg = formatString("%c", c);
+        WriteOut(msg.c_str(), isDBCSCP());
+
+        lower_c = (uint8_t)tolower(c);
+        if(lower_c == char_yes || lower_c == char_no) break;
+
+        WriteOut("\r\n", isDBCSCP());
+    }
+    WriteOut("\r\n", isDBCSCP());
+
+    if(stdout_redirected || lower_c == char_yes) {
+        while(bf) delete bf;
+        return true;
+    }
+    return false;
 }
 
 bool filename_not_8x3(const char *n), isDBCSCP(), isKanji1(uint8_t chr), shiftjis_lead_byte(int c);
@@ -1338,10 +1608,32 @@ public:
                     cmd += "@if not '%CONFIG%'=='' %CONFIG%";
                 } else {
                     std::string batname;
+                    std::string batargs;
                     //LOG_MSG("auto_bat_additional %s\n", str.c_str());
 
-                    std::replace(str.begin(),str.end(),'/','\\');
                     size_t pos = std::string::npos;
+                    size_t argpos = std::string::npos;
+                    size_t extpos = std::string::npos;
+                    const char* exts[] = { ".bat", ".exe", ".com" };
+                    for(size_t p = 0; p + 4 <= str.size() && extpos == std::string::npos; p++) {
+                        if(str[p] == '.') {
+                            size_t end = p + 4;
+                            for(size_t i = 0; i < 3; i++) {
+                                if(!strcasecmp(str.substr(p, 4).c_str(), exts[i]) &&
+                                    (end == str.size() || str[end] == ' ')) {
+                                    extpos = p;
+                                    argpos = end;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    if(argpos != std::string::npos && argpos < str.size()) {
+                        batargs = str.substr(argpos);
+                        trim(batargs);
+                        str.erase(argpos);
+                    }
+                    std::replace(str.begin(), str.end(), '/', '\\');
                     bool lead = false;
                     for (unsigned int j=0; j<str.size(); j++) {
                         if (lead) lead = false;
@@ -1371,7 +1663,11 @@ public:
 #endif
                     cmd += "@CALL \"";
                     cmd += batname;
-                    cmd += "\"" + opt + "\n";
+                    cmd += "\"";
+                    if(!batargs.empty()) {
+                        cmd += " " + batargs;
+                    }
+                    cmd += opt + "\n";
                     if (templfn) cmd += "@config -set lfn=" + std::string(enablelfn==-1?"auto":"autostart") + "\n";
 #if defined(WIN32) && !defined(HX_DOS)
                     if (!winautorun) cmd += "@config -set startcmd=false\n";
@@ -1705,6 +2001,10 @@ void SHELL_MessagesInit() {
 	MSG_Add("SHELL_CMD_VTEXT_ON","DOS/V V-text is currently enabled.\n");
 	MSG_Add("SHELL_CMD_VTEXT_OFF","DOS/V V-text is currently disabled.\n");
 	MSG_Add("SHELL_ALLFILES_CHAR", "a");
+    MSG_Add("SHELL_CMD_CHOICE_TIMEOUT_ERROR", "CHOICE: Incorrect timeout syntax. Expected form: Tc,nn or T:c,nn\n");
+    MSG_Add("SHELL_CMD_CHOICE_SWITCH_ERROR", "CHOICE: Switch syntax is invalid. Expected form: /C[:]choices\n");
+    MSG_Add("SHELL_CMD_CHOICE_DEFAULT_ERROR", "CHOICE: Your default choice is not one of the valid choices.\n");
+    MSG_Add("SHELL_CMD_CHOICE_SYNTAX_ERROR", "Switch on command line is not valid. Expected form:\n    CHOICE [/C[:]choices] [/N] [/S] [/T[:]c,nn] [text]\n");
 
 	std::string mapper_keybind = mapper_event_keybind_string("host");
 	if (mapper_keybind.empty()) mapper_keybind = "unbound";
@@ -1894,11 +2194,11 @@ void SHELL_MessagesInit() {
 	MSG_Add("SHELL_CMD_LOADHIGH_HELP_LONG","LH              [drive:][path]filename [parameters]\n"
 			"LOADHIGH        [drive:][path]filename [parameters]\n");
 	MSG_Add("SHELL_CMD_CHOICE_HELP","Waits for a user keypress to choose one of a set of choices.\n");
-	MSG_Add("SHELL_CMD_CHOICE_HELP_LONG","CHOICE [/C:choices] [/N] [/S] /T[:]c,nn text\n\n"
+	MSG_Add("SHELL_CMD_CHOICE_HELP_LONG","CHOICE [/C[:]choices] [/N] [/S] [/T[:]c,nn] [text]\n\n"
 			"  /C[:]choices Specifies allowable keys.  Default is: yn.\n"
 			"  /N           Do not display the choices at end of prompt.\n"
-			"  /S           Enables case-sensitive choices to be selected.\n"
-			"  /T[:]c,nn    Default choice to c after nn seconds.\n"
+			"  /S           Treats choice keys as case-sensitive.\n"
+			"  /T[:]c,nn    Default choice to c after <nn> seconds.\n"
 			"  text         The text to display as a prompt.\n\n"
 			"ERRORLEVEL is set to offset of key user presses in choices.\n");
 	MSG_Add("SHELL_CMD_ATTRIB_HELP","Displays or changes file attributes.\n");
@@ -1929,6 +2229,7 @@ void SHELL_MessagesInit() {
 	MSG_Add("SHELL_CMD_VER_HELP_LONG","VER [/R]\n"
 			"VER [SET] number or VER SET [major minor]\n\n"
 			"  /R                 Display DOSBox-X's Git commit version and build date.\n"
+			"  /V                 Display DOSBox-X's reported DOS version.\n"
 			"  [SET] number       Set the specified number as the reported DOS version.\n"
 			"  SET [major minor]  Set the reported DOS version in major and minor format.\n\n"
 			"  \033[0mE.g., \033[37;1mVER 6.0\033[0m or \033[37;1mVER 7.1\033[0m sets the DOS version to 6.0 and 7.1, respectively.\n"
@@ -2054,11 +2355,6 @@ void SHELL_Init() {
 		DOS_SetMemAllocStrategy(savedMemAllocStrategy | 0x80);
 	}
 
-	// COMMAND.COM environment block
-	tmp = dosbox_shell_env_size>>4;
-	if (!DOS_AllocateMemory(&env_seg,&tmp)) E_Exit("COMMAND.COM failed to allocate environment block segment");
-	LOG_MSG("COMMAND.COM environment block:    0x%04x sz=0x%04x",env_seg,tmp);
-
 	// COMMAND.COM main binary (including PSP and stack)
 	if (tiny_memory_mode)
 		tmp = 0x13 + (1536/16);
@@ -2075,6 +2371,13 @@ void SHELL_Init() {
 	}
 
 	LOG_MSG("COMMAND.COM main body (PSP):      0x%04x sz=0x%04x",psp_seg,tmp);
+
+	// COMMAND.COM environment block
+	// Allocate the environment after the shell body/PSP so the MCB chain and
+	// ownership layout matches DOS expectations for COMMAND.COM.
+	tmp = dosbox_shell_env_size>>4;
+	if (!DOS_AllocateMemory(&env_seg,&tmp)) E_Exit("COMMAND.COM failed to allocate environment block segment");
+	LOG_MSG("COMMAND.COM environment block:    0x%04x sz=0x%04x",env_seg,tmp);
 
 	DOS_SetMemAllocStrategy(savedMemAllocStrategy);
 
@@ -2337,6 +2640,7 @@ void DOS_ConfigShell::Run(void) {
 			const char *e = cfgstr;
 			while (e > b && *(e-1) == ' ') e--;
 			name = std::string(b,size_t(e-b));
+			for (auto &c : name) c = toupper(c);
 		}
 
 		if (*cfgstr == '=') {
@@ -2530,11 +2834,6 @@ void CONFIGSHELL_Init() {
 	auto savedMemAllocStrategy = DOS_GetMemAllocStrategy();
 	DOS_SetMemAllocStrategy(2/*last fit*/);
 
-	// COMMAND.COM environment block
-	tmp = dosbox_shell_env_size>>4;
-	if (!DOS_AllocateMemory(&env_seg,&tmp)) E_Exit("COMMAND.COM failed to allocate environment block segment");
-	LOG_MSG("COMMAND.COM environment block:    0x%04x sz=0x%04x",env_seg,tmp);
-
 	// COMMAND.COM main binary (including PSP and stack)
 	if (tiny_memory_mode)
 		tmp = 0x13 + (1536/16);
@@ -2552,6 +2851,14 @@ void CONFIGSHELL_Init() {
 
 	LOG_MSG("COMMAND.COM main body (PSP):      0x%04x sz=0x%04x",psp_seg,tmp);
 
+	// COMMAND.COM environment block
+	// Keep the same allocation order as SHELL_Init(): allocate environment
+	// after shell body/PSP so config-phase COMMAND.COM has expected MCB layout
+	// for DOS-era software that scans ownership via MCB traversal.
+	tmp = dosbox_shell_env_size>>4;
+	if (!DOS_AllocateMemory(&env_seg,&tmp)) E_Exit("COMMAND.COM failed to allocate environment block segment");
+	LOG_MSG("COMMAND.COM environment block:    0x%04x sz=0x%04x",env_seg,tmp);
+
 	DOS_SetMemAllocStrategy(savedMemAllocStrategy);
 
 	// now COMMAND.COM has a main body and PSP segment, reflect it
@@ -2561,13 +2868,13 @@ void CONFIGSHELL_Init() {
 	{
 		DOS_MCB mcb((uint16_t)(env_seg-1));
 		mcb.SetPSPSeg(psp_seg);
-		mcb.SetFileName("CONFIG");
+		mcb.SetFileName("CFGSHELL");
 	}
 
 	{
 		DOS_MCB mcb((uint16_t)(psp_seg-1));
 		mcb.SetPSPSeg(psp_seg);
-		mcb.SetFileName("CONFIG");
+		mcb.SetFileName("CFGSHELL");
 	}
 
 	// set the stack at 0x1A

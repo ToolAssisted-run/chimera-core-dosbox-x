@@ -20,6 +20,7 @@
 #include "cross.h"
 #include "support.h"
 #include "dos_inc.h"
+#include "logging.h"
 #include <string>
 #include <limits.h>
 #include <stdlib.h>
@@ -49,6 +50,18 @@ bool isKanji1_gbk(uint8_t chr), CodePageHostToGuestUTF16(char *d/*CROSS_LEN*/,co
 #if defined HAVE_SYS_TYPES_H && defined HAVE_PWD_H
 #include <sys/types.h>
 #include <pwd.h>
+#endif
+
+#if defined __MINGW32__
+#define _mkdir(x) mkdir(x)
+#endif
+
+#ifndef PATH_MAX
+#if defined(WIN32)
+#define PATH_MAX MAX_PATH
+#else
+#define PATH_MAX 4096 /* LINUX sets to 4096, while this varies from 260 to 4096 depending on platforms */
+#endif
 #endif
 
 int resolveopt = 1;
@@ -118,11 +131,15 @@ std::string Cross::GetPlatformResDir() {
 #if defined(MACOSX)
     in = MacOSXResPath;
     if(in.empty()) {
-        in = "/usr/local/share/dosbox-x";
+        in = "/usr/share/dosbox-x";
         struct stat info;
         if((stat(in.c_str(), &info) != 0) || (!(info.st_mode & S_IFDIR)))
-            in = "/usr/share/dosbox-x";
+            in = "/usr/local/share/dosbox-x";
         if((stat(in.c_str(), &info) != 0) || (!(info.st_mode & S_IFDIR)))
+            in = "/opt/homebrew/share/dosbox-x";  // Try resource path of Homebrew (Apple Silicon)
+        if((stat(in.c_str(), &info) != 0) || (!(info.st_mode & S_IFDIR)))
+            in = "/opt/local/share/dosbox-x";     // Try resource path of MacPorts
+        if((stat(in.c_str(), &info) != 0) || (!(info.st_mode & S_IFDIR)))   
             in = RESDIR;
     }
 
@@ -130,6 +147,18 @@ std::string Cross::GetPlatformResDir() {
     in = "/<DosBox-X$Dir>/resources";
 
 #elif defined(LINUX)
+    const char* appdir = getenv("APPDIR"); // Detect if running in an AppImage environment
+    if(appdir && appdir[0] == '/') {
+        in = std::string(appdir) + "/usr/share/dosbox-x";
+        struct stat info;
+        if((stat(in.c_str(), &info) == 0) && (info.st_mode & S_IFDIR)) {
+            in += CROSS_FILESPLIT;
+            LOG_MSG("Detected AppImage respath: %s", in.c_str());
+            return in;
+        }
+        in.clear();
+    }
+    
     const char* xdg_data_home = getenv("XDG_DATA_HOME");
     const std::string data_home =
         (xdg_data_home && xdg_data_home[0] == '/') ? xdg_data_home : "~/.local/share";
@@ -259,6 +288,24 @@ bool Cross::IsPathAbsolute(std::string const& in) {
 	if (in.size() > 1 && in[0] == '/' ) return true;
 #endif
 	return false;
+}
+
+std::string Cross::GetCurDir(void) {
+    std::string cur_dir;
+#if defined(CHIMERA_WATERBOX)
+    /* Chimera: the machine never sees the host's working directory. The
+     * sandbox has none, and the native reference build must not differ from
+     * it, so both answer "none", which is what a failed getcwd() gives. */
+    return cur_dir;
+#endif
+    std::unique_ptr<char[]> cwd(new char[PATH_MAX]);
+    if(getcwd(cwd.get(), PATH_MAX) != nullptr) {
+        cur_dir = std::string(cwd.get()) + CROSS_FILESPLIT;
+    }
+    else {
+        cur_dir.clear();
+    }
+    return cur_dir;
 }
 
 #if defined (WIN32)

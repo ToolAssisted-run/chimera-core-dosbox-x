@@ -79,6 +79,10 @@ extern std::set<KBD_KEYS> _releasedKeys;
 // ---- mouse ----------------------------------------------------------------
 extern int mickey_threshold;
 extern bool user_cursor_locked;
+// The keyboard controller's AUX (PS/2 mouse) port (keyboard.cpp)
+int KEYBOARD_AUX_Active();
+void KEYBOARD_AUX_Event(float x, float y, Bitu buttons, int scrollwheel);
+unsigned char KEYBOARD_AUX_Resolution();
 // Set when a guest driver asks VMware's backdoor for absolute mode (mouse.cpp):
 // VBADOS' VBMOUSE.EXE under DOS and Windows 3.x, and guest-tools/chimabs under
 // Windows 9x. Such a guest reads where the pointer IS from the port.
@@ -888,14 +892,32 @@ void dosdrv_frame(const DosDrvInput &f)
 		mouse.mickey_accum_x += (dx * mouse.mickeysPerPixel_x);
 		mouse.mickey_accum_y += (dy * mouse.mickeysPerPixel_y);
 
-		mouse.ps2x += adjustedDeltaX;
-		mouse.ps2y += adjustedDeltaY;
-		if (mouse.ps2x >= 32768.0) mouse.ps2x -= 65536.0;
-		else if (mouse.ps2x <= -32769.0) mouse.ps2x += 65536.0;
-		if (mouse.ps2y >= 32768.0) mouse.ps2y -= 65536.0;
-		else if (mouse.ps2y <= -32769.0) mouse.ps2y += 65536.0;
+		// A guest that switched the PS/2 mouse on through the BIOS (INT 15h
+		// C2h: the DOS and Windows 3.x/9x PS/2 drivers) or by programming the
+		// keyboard controller itself gets the motion as AUX packets on the
+		// keyboard controller, as upstream's Mouse_CursorMoved hands it on.
+		// Since DOSBox-X 2026.12.01 the BIOS callback reads those packets and
+		// nothing else; before, it was handed mouse.ps2x/ps2y, which no longer
+		// reach it (chimera#780).
+		//
+		// A Mouse Speed of N stays N counts in the packet, which is what the
+		// callback was handed before. KEYBOARD_AUX_Event multiplies by the
+		// resolution the guest set (2^r counts a millimetre) and divides by
+		// 16, upstream's scale for a host mouse; this undoes it exactly, so the
+		// same speed moves Windows' pointer as far as it did.
+		if (KEYBOARD_AUX_Active()) {
+			const float toCounts = 16.0f / (float)(1u << (KEYBOARD_AUX_Resolution() & 3u));
+			KEYBOARD_AUX_Event(adjustedDeltaX * toCounts, adjustedDeltaY * toCounts, mouse.buttons, 0);
+		} else {
+			mouse.ps2x += adjustedDeltaX;
+			mouse.ps2y += adjustedDeltaY;
+			if (mouse.ps2x >= 32768.0) mouse.ps2x -= 65536.0;
+			else if (mouse.ps2x <= -32769.0) mouse.ps2x += 65536.0;
+			if (mouse.ps2y >= 32768.0) mouse.ps2y -= 65536.0;
+			else if (mouse.ps2y <= -32769.0) mouse.ps2y += 65536.0;
 
-		Mouse_AddEvent(MOUSE_HAS_MOVED);
+			Mouse_AddEvent(MOUSE_HAS_MOVED);
+		}
 	}
 
 	// The same movement, offered a second time as an ABSOLUTE position.

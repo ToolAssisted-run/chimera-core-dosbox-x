@@ -108,6 +108,7 @@ const char* MSG_Get(const char* msg) { // add messages to the translation messag
     return msg; // Return the original name if not found
 }
 
+std::string replaceNewlineWithEscaped(const std::string& input);
 const char* MSG_GetUTF8(const char* msg)
 {
     /* wbx: thread_local compiles to a %fs-relative access, which the sandbox
@@ -116,6 +117,11 @@ const char* MSG_GetUTF8(const char* msg)
     static std::string storage;
 
     const char* guest = MSG_Get(msg);
+
+#if defined(LINUX)
+    std::string processed = replaceNewlineWithEscaped(guest);
+    guest = processed.c_str();
+#endif
 
     size_t len = strlen(guest);
     std::vector<char> buf(len * 4 + 1, 0);
