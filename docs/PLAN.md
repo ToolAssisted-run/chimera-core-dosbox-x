@@ -1258,3 +1258,95 @@ was run only as far as above, and its loss of sound as the reporter
 describes it was not seen on the old version (on the recompiler the game
 quit instead); the aarch64 build was not built or run; and the recompiler
 was not run on another computer.
+
+## The 3Dfx version stopped the core: a VGA line written past its buffer (2026-12-09, chimera#784)
+
+The 3Dfx version of The Need for Speed II SE on the user's Windows 98 SE
+stopped the core with "it wrote to address 0x10" inside `malloc`: on the
+recompiler as the game started, on the interpreter when a race started. The
+`malloc` is the sandbox's own (musl), so the fault was only where the damage
+was found, not where it was done.
+
+### What went wrong
+
+The game turns on the emulated Voodoo card's output. DOSBox-X then gives the
+screen to the Voodoo (`VGA_SetOverride(true)`) and sets the picture to the
+Voodoo's 640x480 (`RENDER_SetSize` in `Voodoo_UpdateScreen`,
+`src/hardware/voodoo_interface.cpp`). That call also makes the VGA's line
+buffer, `TempLine` (`TempLineAlloc` in `src/hardware/vga_draw.cpp`, called
+from `RENDER_Reset` in `src/gui/render.cpp`), 640 pixels wide: 3584 bytes.
+
+The VGA, meanwhile, still holds Windows' desktop, 1024x768 at 32 bits. When
+it draws scanline by scanline, `VGA_SetOverride` has stopped its line events
+and nothing is drawn. But in SVGA modes DOSBox-X draws "on demand" by
+default (`scanline render on demand` = auto): the lines of a frame are drawn
+in one go when the frame's start address latches
+(`VGA_DisplayStartLatch` -> `OnDemandCompleteFrame` ->
+`VGA_RenderOnDemandComplete`), and that path never looked at the override.
+On a line with the mouse pointer (the S3 hardware cursor),
+`VGA_Draw_LIN32_Line_HWMouse_Base` copies the whole 1024-pixel line, 4096
+bytes, into the 3584-byte `TempLine`: 512 bytes over the end of it, into
+the next block of the heap, every frame the pointer's lines are drawn. The
+next `malloc` that walked over the damaged block faulted.
+
+How it was found: the fault's block header (`rbx`, at the same address on
+every run of one build) was watched with gdb on chimera-run; the last write
+before the fault was a `memcpy` called from `VGA_Draw_LIN32_Line_HWMouse`,
+4096 bytes, into the free block that `TempLineAlloc` (from the Voodoo's
+`RENDER_SetSize`) had just left right after the new `TempLine`. A scratch
+build that logs a copy bigger than `TempLine` logged it from the game's
+start on both processor cores ("4096 bytes into 3584", the screen
+overridden each time, at least 64 times before the fault).
+
+Upstream has the same bug. Upstream DOSBox-X 2026.12.01 built natively with
+AddressSanitizer, booting the same Windows 98 SE disk (exported from the
+project after the game's install, the 3Dfx version started from the StartUp
+folder) with `voodoo_card=software`, stops on either processor core with
+"heap-buffer-overflow ... WRITE of size 4096 ... 0 bytes after 3584-byte
+region", written by `VGA_Draw_LIN32_Line_HWMouse_Base` from
+`VGA_RenderOnDemandComplete`, the region allocated by `TempLineAlloc` from
+`RENDER_SetSize` from `Voodoo_UpdateScreen`. Built without the sanitizer it
+reached the game's menu on both processor cores (300 seconds each; two
+other runs on the interpreter stopped with SIGFPE, one of them seen in gdb
+inside Mesa's OpenGL while SDL showed the window on the virtual X display,
+the other without a backtrace): glibc's heap took the damage without a
+fault. With
+the Voodoo on OpenGL (upstream's `auto` where OpenGL exists) `RENDER_SetSize`
+is not called and `TempLine` keeps its size, so most upstream users never
+see it; the sandbox has no OpenGL, so `auto` is software here.
+
+### The fix
+
+`VGA_RenderOnDemandUpTo` and `VGA_RenderOnDemandComplete`
+(`patches/src/hardware/vga_draw.cpp`) now return at once while the VGA is
+overridden, which is what drawing scanline by scanline already does. Small
+enough to carry until upstream has its own.
+
+Measured with the movie of "The reporter's game" above (the 3Dfx version
+started from its desktop icon, the intro skipped, a race started from the
+main menu, the accelerator held from frame 14600), 16500 frames:
+
+| Core | before (ef78bfc) | after |
+|---|---|---|
+| interpreter | stops between frames 12800 and 13300 | races: the clock reads 0:01.35 at frame 14000, 0:12.79 at 14800 (78 km/h), 0:35.65 at 16400 |
+| recompiler | stops between frames 7999 and 9000 | races: 97 km/h, clock 0:21.56 at frame 15500 |
+
+Upstream with the same two lines, built with AddressSanitizer, ran the same
+disk for 420 seconds on each processor core without a report, and the 3Dfx
+version started on both (the 3dfx and Electronic Arts logos, the title, and
+on the recompiler the game's own demo race). Gate: 37 passed, 0 failed,
+on the same `core.wbx` as the runs above.
+
+One thing seen and not looked into: a run with screenshots only at frames
+14000, 14600 and 15500 on the interpreter showed frame 14000's picture all
+three times, while a run of the same movie with a screenshot every 100
+frames shows the race moving (the table's numbers). So the Voodoo's picture
+can lag when the frames before it were not drawn; the machine itself was the
+same in both runs where they were compared (frames 13300 and 14000).
+
+Not proved: the regular version was not run again (it never overrides the
+VGA, so nothing it does reaches the changed lines); no gate test covers
+this, because it needs a guest that turns on the Voodoo's output over an
+SVGA desktop with a hardware pointer; Glide pass-through (`glide=true`)
+overrides the VGA the same way but was not run; the aarch64 and Windows
+builds were not built or run.

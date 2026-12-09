@@ -4240,6 +4240,12 @@ void VGA_SetBlinking(Bitu enabled) {
 extern bool                        GDC_vsync_interrupt;
 
 void VGA_RenderOnDemandUpTo(void) {
+    /* chimera (issue 784): while the Voodoo (or Glide) owns the output, the VGA draws
+     * nothing, as it already does when it renders scanline by scanline (VGA_SetOverride
+     * stops those events). Drawing here wrote a 1024-pixel desktop line into TempLine,
+     * which the Voodoo's 640-pixel output had made smaller: a heap overflow. */
+    if (vga.draw.vga_override) return;
+
     /* dt calculation is designed to match PIC_AddEvent() calls for the same scanline by scanline rendering without the on demand rendering mode */
     const pic_tickindex_t dt = PIC_FullIndex() - vga.draw.delay.framestart;
     signed int scanline = (signed int)floor((double)(1.0 + ((dt - (vga.draw.delay.htotal/4.0)) / vga.draw.delay.singleline_delay)));
@@ -4260,6 +4266,8 @@ void VGA_RenderOnDemandUpTo(void) {
 
 void VGA_RenderOnDemandComplete(void) {
     int patience = 4096;
+
+    if (vga.draw.vga_override) return; /* chimera (issue 784): see VGA_RenderOnDemandUpTo */
 
 //assert(vga_render_on_demand);
 
