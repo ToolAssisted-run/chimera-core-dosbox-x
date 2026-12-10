@@ -126,6 +126,8 @@
 		"setting.soundblasterirq.about": "La línia d'interrupció (IRQ) que usa la Sound Blaster. -1 usa el valor de fàbrica del model de targeta (7 per a les primeres targetes, 5 per a una Sound Blaster 16), que és el que espera el programa de configuració d'un joc.",
 		"setting.soundblastermodel": "Model de Sound Blaster",
 		"setting.soundblastermodel.about": "Quina targeta de so té la màquina. «none» vol dir que no hi ha targeta, com en els PC anteriors a 1987. «gb» és la Game Blaster de Creative. «sb1» i «sb2» són les Sound Blaster de 8 bits, «sbpro1» i «sbpro2» les targetes estèreo Sound Blaster Pro, i «sb16» i «sb16vibra» les de 16 bits. Trieu la targeta per a la qual es va escriure el joc. Un joc de 1990 no usa les funcions extra d'una sb16, i un joc de 1995 pot negar-se a funcionar amb una sb1.",
+		"setting.startcommand": "Ordre d'inici",
+		"setting.startcommand.about": "Una ordre que el símbol del sistema de DOS executa tan bon punt és a la Unitat inicial, com si s'hi hagués escrit: per exemple, el programa amb què comença un joc. Buida no executa res i el símbol espera. Com a màxim 127 caràcters. S'ignora quan Arrencada des de inicia un sistema operatiu.",
 		"setting.vesamodelistheightlimit": "Límit d'alçada de la llista de modes VESA",
 		"setting.vesamodelistheightlimit.about": "El mateix límit per a l'alçada dels modes de vídeo VESA. 1024 és el límit propi de DOSBox-X, i 0 llista tots els modes.",
 		"setting.vesamodelistwidthlimit": "Límit d'amplada de la llista de modes VESA",

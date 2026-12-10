@@ -126,6 +126,8 @@
 		"setting.soundblasterirq.about": "La linea di interruzione (IRQ) usata dalla Sound Blaster. -1 usa il valore di fabbrica del modello di scheda (7 per le prime schede, 5 per una Sound Blaster 16), che è quello che si aspetta il programma di installazione di un gioco.",
 		"setting.soundblastermodel": "Modello Sound Blaster",
 		"setting.soundblastermodel.about": "Quale scheda audio ha la macchina. 'none' significa nessuna scheda, come nei PC anteriori al 1987. 'gb' è il Game Blaster di Creative. 'sb1' e 'sb2' sono le Sound Blaster a 8 bit, 'sbpro1' e 'sbpro2' le schede stereo Sound Blaster Pro, e 'sb16' e 'sb16vibra' quelle a 16 bit. Scegliere la scheda per cui il gioco è stato scritto. Un gioco del 1990 non usa le funzioni extra di una sb16, e un gioco del 1995 può rifiutare una sb1.",
+		"setting.startcommand": "Comando iniziale",
+		"setting.startcommand.about": "Un comando che il prompt DOS esegue appena si trova sull'Unità iniziale, come se fosse stato digitato lì: per esempio il programma con cui parte un gioco. Vuoto non esegue nulla e il prompt resta in attesa. Al massimo 127 caratteri. È ignorato quando Avvia da avvia un sistema operativo.",
 		"setting.vesamodelistheightlimit": "Limite altezza elenco modalità VESA",
 		"setting.vesamodelistheightlimit.about": "Lo stesso limite per l'altezza delle modalità video VESA. 1024 è il limite proprio di DOSBox-X, e 0 elenca ogni modalità.",
 		"setting.vesamodelistwidthlimit": "Limite larghezza elenco modalità VESA",

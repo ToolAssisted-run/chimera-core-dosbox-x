@@ -82,6 +82,7 @@ struct DosDrvMachine {
 	bool hddIsHdi = false;   // ...named HardDiskDrive.hdi: a PC-98 image whose header carries the geometry
 	std::string bootDrive = "none"; // "a"/"c": boot that drive instead of the DOS shell
 	std::string initialDrive = "auto"; // the drive the DOS shell starts on: auto/a/c/d
+	std::string startCommand;          // run by the shell once it is on that drive ("" = none)
 	// Devices that are nothing without their ROM. Each file is a declared
 	// firmware, mounted in the work directory under the name DOSBox-X itself
 	// looks for; "auto"/false changes nothing, so an existing movie's machine
@@ -127,6 +128,7 @@ void dosdrv_media_counts(const DosDrvMachine &m, int32_t *floppies, int32_t *cds
 struct DosDrvJoystick {
 	bool up = false, down = false, left = false, right = false;
 	bool button1 = false, button2 = false;
+	int16_t x = 0, y = 0; // the stick from its centre: position = x / 32768 (DOSBox-X's scale for a host stick); a held direction wins
 };
 
 struct DosDrvMouse {

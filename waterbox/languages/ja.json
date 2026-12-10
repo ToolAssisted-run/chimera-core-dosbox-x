@@ -126,6 +126,8 @@
 		"setting.soundblasterirq.about": "Sound Blaster が使う割り込み線（IRQ）です。-1 は、カードの機種の工場出荷時の既定値（初期のカードは 7、Sound Blaster 16 は 5）を使います。これは、ゲームのセットアッププログラムが想定する値です。",
 		"setting.soundblastermodel": "Sound Blaster の機種",
 		"setting.soundblastermodel.about": "機械が持つサウンドカードです。'none' はカードなし（1987 年以前の PC と同じ）を意味します。'gb' は Creative の Game Blaster です。'sb1' と 'sb2' は 8 ビットの Sound Blaster、'sbpro1' と 'sbpro2' はステレオの Sound Blaster Pro カード、'sb16' と 'sb16vibra' は 16 ビットのものです。ゲームが想定したカードを選んでください。1990 年のゲームは sb16 の追加機能を使わず、1995 年のゲームは sb1 を拒否することがあります。",
+		"setting.startcommand": "起動コマンド",
+		"setting.startcommand.about": "DOS のプロンプトが「最初のドライブ」に移った直後に、そこで入力されたかのように実行するコマンドです。たとえば、ゲームを始めるプログラムです。空の場合は何も実行せず、プロンプトが入力を待ちます。最大 127 文字です。「起動元」でオペレーティングシステムを起動する場合は無視されます。",
 		"setting.vesamodelistheightlimit": "VESA モード一覧の高さの上限",
 		"setting.vesamodelistheightlimit.about": "VESA ビデオモードの高さに対する同じ制限です。1024 は DOSBox-X 独自の上限で、0 はすべてのモードを一覧に載せます。",
 		"setting.vesamodelistwidthlimit": "VESA モード一覧の幅の上限",

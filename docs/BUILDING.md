@@ -238,7 +238,7 @@ The work directory is `waterbox/tests/work/`, emptied at the start. The legs:
 - `wbx:clean`, `wbx:fresh`: the built `core.wbx` passes miniBox's
   `check-wbx.sh`, and ninja has nothing left to rebuild for it.
 - `boot`, `hdd`, `cd`, `cue`, `cdswap`, `fdswap`, `hddpersist`, `slots`,
-  `input:joystick`, `input:mouse`, `input:mouse-position`,
+  `input:joystick`, `input:joystick-analog`, `input:mouse`, `input:mouse-position`,
   `input:vmware-mouse`: the same machine and input through `run-native` and
   through the sandbox give the same digests of video, audio and every memory
   domain, and the sandbox gives them again with a state saved and loaded
@@ -251,6 +251,8 @@ The work directory is `waterbox/tests/work/`, emptied at the start. The legs:
   unchanged.
 - `presets:declaration`, `presets:machines`: the ten declared presets are
   legal, and each still composes the machine its reference `.conf` describes.
+- `startCommand`: the setting's command runs at the prompt (JOYAXIS from the
+  test CD), native == sandbox, and a run without it draws otherwise.
 - `cdswap-wrap`, `initialDrive`, `initialDrive:sandbox`, the mouse legs
   (`input:vmware-position`, `input:mouse-absolute`, `input:mouse-units`,
   `input:mouse-mode-change`, `input:pointer-port`), `mouse-driver:install`.

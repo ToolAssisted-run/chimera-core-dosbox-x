@@ -126,6 +126,8 @@
 		"setting.soundblasterirq.about": "A megszakítási vonal (IRQ), amelyet a Sound Blaster használ. A -1 a kártyamodell gyári alapértelmezését használja (7 a korai kártyákon, 5 a Sound Blaster 16-on), amelyet egy játék beállítóprogramja vár.",
 		"setting.soundblastermodel": "Sound Blaster típus",
 		"setting.soundblastermodel.about": "Milyen hangkártya van a gépben. A „none” azt jelenti, hogy nincs kártya, mint az 1987 előtti PC-kben. A „gb” a Creative Game Blaster. Az „sb1” és az „sb2” 8 bites Sound Blaster, az „sbpro1” és az „sbpro2” a sztereó Sound Blaster Pro kártyák, az „sb16” és az „sb16vibra” a 16 bitesek. Azt a kártyát válassza, amelyre a játékot írták. Az 1990-es játék nem használja a sb16 extra funkcióit, az 1995-ös játék pedig elutasíthat egy sb1-et.",
+		"setting.startcommand": "Indítási parancs",
+		"setting.startcommand.about": "Egy parancs, amelyet a DOS-prompt lefuttat, amint a Kezdeti meghajtón van, mintha ott gépelték volna be: például az a program, amellyel egy játék indul. Üresen semmit sem futtat, és a prompt vár. Legfeljebb 127 karakter. Figyelmen kívül marad, ha az Indítás innen egy operációs rendszert indít.",
 		"setting.vesamodelistheightlimit": "VESA-móduslista magassági korlátja",
 		"setting.vesamodelistheightlimit.about": "Ugyanaz a korlát a VESA-videomódok magasságára. Az 1024 a DOSBox-X saját korlátja, a 0 pedig minden módot listáz.",
 		"setting.vesamodelistwidthlimit": "VESA-móduslista szélességi korlátja",

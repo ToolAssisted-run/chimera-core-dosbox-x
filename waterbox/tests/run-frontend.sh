@@ -168,10 +168,11 @@ else
 	# a neutral movie for the DOSBox Controller: 4 mouse axes at neutral
 	# (position 32768,32768 - the middle of the guest's screen, whatever mode
 	# it is in) in the console group before its 112 buttons (mouse, swap, the
-	# 102 keys), then the two joysticks
+	# 102 keys), then the two joysticks, each its X and Y axes at the centre
+	# (32768) before its 6 buttons
 	python3 - "$work/sd.movie.txt" <<'PYMOVIE'
 import sys
-entry = "|32768,32768,    0,    0," + "." * 112 + "|" + "." * 6 + "|" + "." * 6 + "|"
+entry = "|32768,32768,    0,    0," + "." * 112 + "|32768,32768," + "." * 6 + "|32768,32768," + "." * 6 + "|"
 open(sys.argv[1], "w").write((entry + "\n") * 300)
 PYMOVIE
 	# a game runs only in a project (Chimera, 2026-10-26): one of the disk and that movie

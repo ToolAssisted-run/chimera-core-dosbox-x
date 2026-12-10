@@ -126,6 +126,8 @@
 		"setting.soundblasterirq.about": "Jalur interupsi (IRQ) yang dipakai Sound Blaster. -1 memakai bawaan pabrik model kartu (7 untuk kartu awal, 5 untuk Sound Blaster 16), yang diharapkan program setup game.",
 		"setting.soundblastermodel": "Model Sound Blaster",
 		"setting.soundblastermodel.about": "Kartu suara yang dimiliki mesin. 'none' berarti tanpa kartu, seperti PC sebelum 1987. 'gb' adalah Game Blaster milik Creative. 'sb1' dan 'sb2' adalah Sound Blaster 8-bit, 'sbpro1' dan 'sbpro2' kartu Sound Blaster Pro stereo, dan 'sb16' serta 'sb16vibra' yang 16-bit. Pilih kartu yang dituju game itu. Game dari 1990 tidak memakai fitur tambahan sb16, dan game dari 1995 mungkin menolak sb1.",
+		"setting.startcommand": "Perintah Awal",
+		"setting.startcommand.about": "Perintah yang dijalankan prompt DOS begitu berada di Drive Awal, seolah-olah diketik di sana: misalnya program yang memulai sebuah game. Jika kosong, tidak ada yang dijalankan dan prompt menunggu. Paling banyak 127 karakter. Pengaturan ini diabaikan saat Mulai Dari menjalankan sistem operasi.",
 		"setting.vesamodelistheightlimit": "Batas Tinggi Daftar Mode VESA",
 		"setting.vesamodelistheightlimit.about": "Batas yang sama untuk tinggi mode video VESA. 1024 adalah batas DOSBox-X sendiri, dan 0 mendaftar setiap mode.",
 		"setting.vesamodelistwidthlimit": "Batas Lebar Daftar Mode VESA",

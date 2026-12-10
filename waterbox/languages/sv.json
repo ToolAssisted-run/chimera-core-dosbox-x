@@ -126,6 +126,8 @@
 		"setting.soundblasterirq.about": "Avbrottslinjen (IRQ) som Sound Blaster använder. -1 använder kortmodellens fabriksstandard (7 för de tidiga korten, 5 för en Sound Blaster 16), vilket ett spels installationsprogram förväntar sig.",
 		"setting.soundblastermodel": "Sound Blaster-modell",
 		"setting.soundblastermodel.about": "Vilket ljudkort maskinen har. 'none' betyder inget kort, som i PC-datorer från före 1987. 'gb' är Creatives Game Blaster. 'sb1' och 'sb2' är de 8-bitars Sound Blaster-korten, 'sbpro1' och 'sbpro2' är stereokorten Sound Blaster Pro, och 'sb16' och 'sb16vibra' är de 16-bitars. Välj det kort som spelet skrevs för. Ett spel från 1990 använder inte de extra funktionerna i en sb16, och ett spel från 1995 kan vägra en sb1.",
+		"setting.startcommand": "Startkommando",
+		"setting.startcommand.about": "Ett kommando som DOS-prompten kör så snart den står på Startenheten, som om det hade skrivits där: till exempel programmet som ett spel startar med. Tomt körs ingenting och prompten väntar. Högst 127 tecken. Inställningen ignoreras när Starta från startar ett operativsystem.",
 		"setting.vesamodelistheightlimit": "VESA-lägeslistans höjdgräns",
 		"setting.vesamodelistheightlimit.about": "Samma gräns för höjden på VESA-videolägen. 1024 är DOSBox-X:s egen gräns, och 0 listar alla lägen.",
 		"setting.vesamodelistwidthlimit": "VESA-lägeslistans breddgräns",

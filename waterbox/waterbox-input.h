@@ -18,6 +18,8 @@ typedef struct {
 	uint8_t up, down, left, right;
 	uint8_t button1, button2;
 	uint8_t pad[2];
+	int16_t x, y; /* the stick from its centre, -32768..32767 (position = x / 32768; the axis's value - 32768); a held direction wins */
+	uint8_t pad2[4];
 } WbxJoy;
 
 typedef struct {

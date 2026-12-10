@@ -126,6 +126,8 @@
 		"setting.soundblasterirq.about": "Sound Blaster 使用的中断线（IRQ）。-1 使用声卡型号的出厂默认值（早期声卡为 7，Sound Blaster 16 为 5），这是游戏安装程序所期望的。",
 		"setting.soundblastermodel": "Sound Blaster 型号",
 		"setting.soundblastermodel.about": "主机装有哪种声卡。'none' 表示没有声卡，如同 1987 年之前的 PC。'gb' 是 Creative 的 Game Blaster。'sb1' 和 'sb2' 是 8 位 Sound Blaster，'sbpro1' 和 'sbpro2' 是立体声的 Sound Blaster Pro 声卡，'sb16' 和 'sb16vibra' 是 16 位声卡。请选择游戏所面向的声卡。1990 年的游戏不会使用 sb16 的额外功能，而 1995 年的游戏可能会拒绝 sb1。",
+		"setting.startcommand": "启动命令",
+		"setting.startcommand.about": "DOS 提示符一到初始驱动器就执行的命令，如同在那里输入一样：例如启动游戏的程序。留空则不执行任何命令，提示符等待输入。最多 127 个字符。当“启动自”启动某个操作系统时，此设置被忽略。",
 		"setting.vesamodelistheightlimit": "VESA 模式列表高度限制",
 		"setting.vesamodelistheightlimit.about": "对 VESA 视频模式高度的同样限制。1024 是 DOSBox-X 自身的限制，0 则列出每一种模式。",
 		"setting.vesamodelistwidthlimit": "VESA 模式列表宽度限制",

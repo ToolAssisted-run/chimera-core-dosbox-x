@@ -367,6 +367,14 @@ std::string dosdrv_compose_conf(const DosDrvMachine &m)
 		if (drive == "auto") drive = mountedA ? "a" : mountedD ? "d" : m.hddMounted ? "c" : "";
 		if (!drive.empty()) conf += drive + ":\n";
 	}
+	// ---- Start Command: the program the prompt runs, as if typed there ------
+	// (one line, after the drive move; a boot never comes back to the shell)
+	if (!m.startCommand.empty() && m.bootDrive != "a" && m.bootDrive != "c") {
+		std::string cmd;
+		for (char c : m.startCommand)
+			if (c != '\r' && c != '\n') cmd += c;
+		if (!cmd.empty()) conf += cmd + "\n";
+	}
 	if (m.bootDrive == "a" || m.bootDrive == "c") {
 		// the very last autoexec line: boot never returns to the shell
 		// (a chimera addition; BizHawk movies run with bootDrive none)
@@ -470,6 +478,7 @@ bool dosdrv_machine_setting(DosDrvMachine &m, const std::string &name, const std
 	if (name == "pcSpeaker") { m.pcSpeaker = value; return true; }
 	if (name == "bootDrive") { m.bootDrive = value; return true; }
 	if (name == "initialDrive") { m.initialDrive = value; return true; }
+	if (name == "startCommand") { m.startCommand = value; return true; }
 	if (name == "midiDevice") { m.midiDevice = value; return true; }
 	if (name == "pc98FontRom") return asBool(m.pc98FontRom);
 	if (name == "pc98SoundBios") return asBool(m.pc98SoundBios);
@@ -769,8 +778,10 @@ void dosdrv_frame(const DosDrvInput &f)
 	for (int i = 0; i < 2; i++) {
 		const DosDrvJoystick &j = i == 0 ? f.joy1 : f.joy2;
 		if (!stick[i].enabled) continue;
-		stick[i].xpos = 0.0;
-		stick[i].ypos = 0.0;
+		// the stick's analog position, as DOSBox-X takes a host stick's axis
+		// (sdl_mapper.cpp: value / 32768.0); a held direction puts it at the end
+		stick[i].xpos = (float)(j.x / 32768.0);
+		stick[i].ypos = (float)(j.y / 32768.0);
 		if (j.up) stick[i].ypos = -1.0f;
 		if (j.down) stick[i].ypos = 1.0f;
 		if (j.left) stick[i].xpos = -1.0f;

@@ -126,6 +126,8 @@
 		"setting.soundblasterirq.about": "Đường ngắt (IRQ) mà Sound Blaster dùng. -1 dùng mặc định của nhà sản xuất cho mẫu card (7 cho các card đời đầu, 5 cho Sound Blaster 16), đó là điều mà chương trình cài đặt của trò chơi mong đợi.",
 		"setting.soundblastermodel": "Mẫu Sound Blaster",
 		"setting.soundblastermodel.about": "Máy có card âm thanh nào. 'none' nghĩa là không có card, như các PC trước năm 1987. 'gb' là Game Blaster của Creative. 'sb1' và 'sb2' là các Sound Blaster 8 bit, 'sbpro1' và 'sbpro2' là các card Sound Blaster Pro âm thanh nổi, còn 'sb16' và 'sb16vibra' là các card 16 bit. Hãy chọn card mà trò chơi được viết cho. Một trò chơi năm 1990 không dùng các tính năng thêm của sb16, và một trò chơi năm 1995 có thể từ chối sb1.",
+		"setting.startcommand": "Lệnh bắt đầu",
+		"setting.startcommand.about": "Lệnh mà dấu nhắc DOS chạy ngay khi nó ở trên Ổ ban đầu, như thể được gõ ở đó: ví dụ chương trình khởi chạy một trò chơi. Để trống thì không chạy gì và dấu nhắc chờ. Tối đa 127 ký tự. Nó bị bỏ qua khi Khởi động từ chạy một hệ điều hành.",
 		"setting.vesamodelistheightlimit": "Giới hạn chiều cao danh sách chế độ VESA",
 		"setting.vesamodelistheightlimit.about": "Cùng một giới hạn cho chiều cao của các chế độ video VESA. 1024 là giới hạn riêng của DOSBox-X, còn 0 liệt kê mọi chế độ.",
 		"setting.vesamodelistwidthlimit": "Giới hạn chiều rộng danh sách chế độ VESA",

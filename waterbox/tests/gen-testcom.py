@@ -6,6 +6,10 @@ would otherwise read:
   JOYTEST.COM   busy-loop: IN AL,201h (game port), mask the button bits,
                 write them to text video memory at B800:0000. Joystick
                 buttons change the screen, so the video digest sees them.
+  JOYAXIS.COM   busy-loop: fires the game port's one-shots (OUT 201h) and
+                counts the reads until each of the four axis bits drops,
+                then writes the four counts to B800:0000. The sticks' analog
+                positions change the screen.
   MOUSETEST.COM INT 33h reset, then busy-loop: INT 33h AX=3 (buttons and
                 position), write BL/CL/DL to B800:0000. Mouse movement and
                 buttons change the screen.
@@ -299,8 +303,38 @@ FPUXTEST = bytes([
     0x00,                                # mfhits (01BBh)
 ])
 
+JOYAXIS = bytes([
+    0xB8, 0x00, 0xB8,        # mov ax, 0xB800
+    0x8E, 0xC0,              # mov es, ax
+    0xBA, 0x01, 0x02,        # mov dx, 0x201
+    # top (08h):
+    0xEE,                    # out dx, al        (fire the one-shots)
+    0x31, 0xC9,              # xor cx, cx        (stick 1 X)
+    0x31, 0xDB,              # xor bx, bx        (stick 1 Y)
+    0x31, 0xED,              # xor bp, bp        (stick 2 X)
+    0x31, 0xFF,              # xor di, di        (stick 2 Y)
+    0xBE, 0xFF, 0xFF,        # mov si, 0xFFFF    (at most this many reads)
+    # poll (14h):
+    0xEC,                    # in al, dx
+    0xA8, 0x01, 0x74, 0x01, 0x41,  # test al, 1 / jz +1 / inc cx
+    0xA8, 0x02, 0x74, 0x01, 0x43,  # test al, 2 / jz +1 / inc bx
+    0xA8, 0x04, 0x74, 0x01, 0x45,  # test al, 4 / jz +1 / inc bp
+    0xA8, 0x08, 0x74, 0x01, 0x47,  # test al, 8 / jz +1 / inc di
+    0xA8, 0x0F,              # test al, 0x0F
+    0x74, 0x03,              # jz done (30h)
+    0x4E,                    # dec si
+    0x75, 0xE4,              # jnz poll
+    # done (30h):
+    0x26, 0x89, 0x0E, 0x00, 0x00,  # mov es:[0], cx
+    0x26, 0x89, 0x1E, 0x02, 0x00,  # mov es:[2], bx
+    0x26, 0x89, 0x2E, 0x04, 0x00,  # mov es:[4], bp
+    0x26, 0x89, 0x3E, 0x06, 0x00,  # mov es:[6], di
+    0xEB, 0xC2,              # jmp top
+])
+assert len(JOYAXIS) == 0x46
+
 os.makedirs(outdir, exist_ok=True)
-for name, data in (('JOYTEST.COM', JOYTEST), ('MOUSETEST.COM', MOUSETEST),
+for name, data in (('JOYTEST.COM', JOYTEST), ('JOYAXIS.COM', JOYAXIS), ('MOUSETEST.COM', MOUSETEST),
                    ('VMWTEST.COM', VMWTEST), ('POSTEST.COM', POSTEST),
                    ('MODETEST.COM', MODETEST), ('MICKTEST.COM', MICKTEST),
                    ('MODEMICK.COM', MODEMICK), ('PORTTEST.COM', PORTTEST),

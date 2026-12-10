@@ -126,6 +126,8 @@
 		"setting.soundblasterirq.about": "Linia de întrerupere (IRQ) pe care o folosește Sound Blaster. -1 folosește implicitul din fabrică al modelului de card (7 pentru cardurile vechi, 5 pentru un Sound Blaster 16), ceea ce așteaptă programul de instalare al unui joc.",
 		"setting.soundblastermodel": "Modelul Sound Blaster",
 		"setting.soundblastermodel.about": "Ce placă de sunet are mașina. „none” înseamnă fără placă, ca la PC-urile dinainte de 1987. „gb” este Game Blaster al Creative. „sb1” și „sb2” sunt Sound Blaster-ele pe 8 biți, „sbpro1” și „sbpro2” sunt plăcile stereo Sound Blaster Pro, iar „sb16” și „sb16vibra” sunt cele pe 16 biți. Alege placa pentru care a fost făcut jocul. Un joc din 1990 nu folosește funcțiile extra ale unui sb16, iar un joc din 1995 poate refuza un sb1.",
+		"setting.startcommand": "Comandă de pornire",
+		"setting.startcommand.about": "O comandă pe care promptul DOS o rulează imediat ce ajunge pe Unitatea inițială, ca și cum ar fi fost tastată acolo: de exemplu, programul cu care pornește un joc. Goală nu rulează nimic, iar promptul așteaptă. Cel mult 127 de caractere. Este ignorată când Pornește de pe pornește un sistem de operare.",
 		"setting.vesamodelistheightlimit": "Limita înălțimii listei de moduri VESA",
 		"setting.vesamodelistheightlimit.about": "Aceeași limită pentru înălțimea modurilor video VESA. 1024 este limita proprie a DOSBox-X, iar 0 listează fiecare mod.",
 		"setting.vesamodelistwidthlimit": "Limita lățimii listei de moduri VESA",

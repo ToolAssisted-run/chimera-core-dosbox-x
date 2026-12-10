@@ -144,7 +144,8 @@ int main(int argc, char **argv)
 	long repressFrame = -1;                                     // --mouse-repress FRAME
 	long speedFrame = -1, speedBy = 0;  // --mouse-speed FRAME:PIXELS
 	int frames = 600;
-	bool gate = false, verbose = false, exercise = false, exercisePosition = false;
+	bool gate = false, verbose = false, exercise = false;
+	int exerciseMode = EX_MODE_GENERAL;
 	const char *formattedHdd = "none";
 	DosDrvMachine m;
 
@@ -237,7 +238,8 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[i], "--dump-from") && i + 1 < argc) dumpFrom = atol(argv[++i]);
 		else if (!strcmp(argv[i], "--gate")) gate = true;
 		else if (!strcmp(argv[i], "--exercise")) exercise = true;
-		else if (!strcmp(argv[i], "--exercise-position")) { exercise = true; exercisePosition = true; }
+		else if (!strcmp(argv[i], "--exercise-position")) { exercise = true; exerciseMode = EX_MODE_POSITION; }
+		else if (!strcmp(argv[i], "--exercise-analog")) { exercise = true; exerciseMode = EX_MODE_ANALOG; }
 		else if (!strcmp(argv[i], "--verbose")) verbose = true;
 		else if (!strcmp(argv[i], "--joysticks")) { m.joystick1 = true; m.joystick2 = true; }
 		else if (!strcmp(argv[i], "--no-joysticks")) { m.joystick1 = false; m.joystick2 = false; }
@@ -339,7 +341,7 @@ int main(int argc, char **argv)
 	uint64_t gateV = 0, gateA = 0;
 	size_t typePos = 0;
 	int typePhase = 0; // interleave press / release frames
-	ExLevels prevEx = exercise_levels_mode(0, exercisePosition);
+	ExLevels prevEx = exercise_levels_mode(0, exerciseMode);
 	for (int i = 0; i < frames; i++) {
 		DosDrvInput in;
 		// the frame slice follows the machine's reported refresh, exactly as
@@ -368,7 +370,7 @@ int main(int argc, char **argv)
 		if (exercise) {
 			// the shared deterministic pattern; levels become the driver's
 			// edges here, exactly as the guest adapter converts them
-			ExLevels ex = exercise_levels_mode(i, exercisePosition);
+			ExLevels ex = exercise_levels_mode(i, exerciseMode);
 			in.mouse.posX = ex.posX;
 			in.mouse.posY = ex.posY;
 			in.mouse.speedX = ex.spdX;
@@ -384,6 +386,12 @@ int main(int argc, char **argv)
 			in.joy1.right = ex.joyRight != 0;
 			in.joy1.button1 = ex.joyB1 != 0;
 			in.joy1.button2 = ex.joyB2 != 0;
+			// the axes as the guest adapter stores them (SetAxis 4-7): the
+			// offset from the centre
+			in.joy1.x = (int16_t)(ex.joy1X - 32768);
+			in.joy1.y = (int16_t)(ex.joy1Y - 32768);
+			in.joy2.x = (int16_t)(ex.joy2X - 32768);
+			in.joy2.y = (int16_t)(ex.joy2Y - 32768);
 			prevEx = ex;
 		}
 		if (holdPosX >= 0) {

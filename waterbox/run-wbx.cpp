@@ -179,7 +179,8 @@ int main(int argc, char **argv)
 	std::vector<long> nextCd; // FRAME: the selector moves and nothing is swapped in
 	int memsize = -1000000, cycles = -1000000; // sentinel: not given
 	long frames = 600;
-	bool rerecord = false, turbo = false, joysticks = false, exercise = false, exercisePosition = false;
+	bool rerecord = false, turbo = false, joysticks = false, exercise = false;
+	int exerciseMode = EX_MODE_GENERAL;
 	long turboSettle = 0;
 	std::vector<std::string> extraSettings; // KEY=VALUE, string or number
 	const char *sliceOut = nullptr; // --ram-slice, as run-native's
@@ -211,7 +212,8 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[i], "--turbo")) turbo = true;
 		else if (!strcmp(argv[i], "--turbo-settle") && i + 1 < argc) turboSettle = strtol(argv[++i], 0, 0);
 		else if (!strcmp(argv[i], "--exercise")) exercise = true;
-		else if (!strcmp(argv[i], "--exercise-position")) { exercise = true; exercisePosition = true; }
+		else if (!strcmp(argv[i], "--exercise-position")) { exercise = true; exerciseMode = EX_MODE_POSITION; }
+		else if (!strcmp(argv[i], "--exercise-analog")) { exercise = true; exerciseMode = EX_MODE_ANALOG; }
 		else if (!strcmp(argv[i], "--joysticks")) joysticks = true;
 		else if (!strcmp(argv[i], "--setting") && i + 1 < argc) extraSettings.push_back(argv[++i]);
 		else if (!strcmp(argv[i], "--ram-slice") && i + 3 < argc) {
@@ -411,11 +413,15 @@ int main(int argc, char **argv)
 			// the shared pattern, driven exactly as the frontend drives the
 			// guest: axes through SetAxis, button LEVELS through SetButton
 			// (the adapter converts mouse levels to edges itself)
-			ExLevels ex = exercise_levels_mode(i, exercisePosition);
+			ExLevels ex = exercise_levels_mode(i, exerciseMode);
 			SetAxis(0, ex.posX);
 			SetAxis(1, ex.posY);
 			SetAxis(2, ex.spdX);
 			SetAxis(3, ex.spdY);
+			SetAxis(4, ex.joy1X);
+			SetAxis(5, ex.joy1Y);
+			SetAxis(6, ex.joy2X);
+			SetAxis(7, ex.joy2Y);
 			SetButton(EX_BTN_MOUSE + 0, ex.mouseL);
 			SetButton(EX_BTN_MOUSE + 2, ex.mouseR);
 			SetButton(EX_BTN_MOUSE + 3, ex.mouseSet);

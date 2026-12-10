@@ -313,6 +313,12 @@ ECL_EXPORT int Init(void)
 		str("pcSpeaker");
 		str("bootDrive");
 		str("initialDrive");
+		{
+			// a DOS command line: longer than str()'s 64
+			char buf[128] = { 0 };
+			if (wbx_setting_str("startCommand", buf, sizeof buf) > 0)
+				dosdrv_machine_setting(m, "startCommand", buf);
+		}
 		str("midiDevice");
 		flag("pc98FontRom", 0);
 		flag("pc98SoundBios", 0);
@@ -444,6 +450,13 @@ ECL_EXPORT void SetAxis(int32_t index, int32_t value)
 		case 1: g_input.mouse.posY = value; break;
 		case 2: g_input.mouse.speedX = value; break;
 		case 3: g_input.mouse.speedY = value; break;
+		// the sticks (gen-config.py: the axes after the mouse's)
+		// (0..65535, the centre 32768; kept as the distance from the centre,
+		// so a block nobody wrote is a stick at rest)
+		case 4: g_input.joy1.x = (int16_t)(value - 32768); break;
+		case 5: g_input.joy1.y = (int16_t)(value - 32768); break;
+		case 6: g_input.joy2.x = (int16_t)(value - 32768); break;
+		case 7: g_input.joy2.y = (int16_t)(value - 32768); break;
 		default: break;
 	}
 }
@@ -475,7 +488,9 @@ ECL_EXPORT void FrameAdvance(uint64_t)
 	};
 	// an unplugged joystick's inputs never reach the machine (BizHawk's rule)
 	if (g_joystick1Enabled) joy(&g_buttons[BTN_JOY1], &g_prevButtons[BTN_JOY1], g_input.joy1);
+	else g_input.joy1.x = g_input.joy1.y = 0;
 	if (g_joystick2Enabled) joy(&g_buttons[BTN_JOY2], &g_prevButtons[BTN_JOY2], g_input.joy2);
+	else g_input.joy2.x = g_input.joy2.y = 0;
 
 	// mouse buttons: SetButton levels become the block's edge events
 	const int L = BTN_MOUSE, M = BTN_MOUSE + 1, R = BTN_MOUSE + 2;
@@ -529,6 +544,7 @@ ECL_EXPORT void FrameAdvance(uint64_t)
 	auto joyOut = [](const WbxJoy &j, DosDrvJoystick &o) {
 		o.up = j.up != 0; o.down = j.down != 0; o.left = j.left != 0; o.right = j.right != 0;
 		o.button1 = j.button1 != 0; o.button2 = j.button2 != 0;
+		o.x = j.x; o.y = j.y;
 	};
 	joyOut(g_input.joy1, in.joy1);
 	joyOut(g_input.joy2, in.joy2);

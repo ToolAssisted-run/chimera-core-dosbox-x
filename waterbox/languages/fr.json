@@ -126,6 +126,8 @@
 		"setting.soundblasterirq.about": "La ligne d'interruption (IRQ) qu'utilise la Sound Blaster. -1 utilise la valeur d'usine du modèle de carte (7 pour les premières cartes, 5 pour une Sound Blaster 16), ce qu'attend le programme de configuration d'un jeu.",
 		"setting.soundblastermodel": "Modèle de Sound Blaster",
 		"setting.soundblastermodel.about": "La carte son que possède la machine. 'none' signifie aucune carte, comme dans les PC d'avant 1987. 'gb' est le Game Blaster de Creative. 'sb1' et 'sb2' sont les Sound Blaster 8 bits, 'sbpro1' et 'sbpro2' les cartes stéréo Sound Blaster Pro, et 'sb16' et 'sb16vibra' les cartes 16 bits. Choisissez la carte pour laquelle le jeu a été écrit. Un jeu de 1990 n'utilise pas les fonctions supplémentaires d'une sb16, et un jeu de 1995 peut refuser une sb1.",
+		"setting.startcommand": "Commande de démarrage",
+		"setting.startcommand.about": "Une commande que l'invite DOS exécute dès qu'elle est sur le Lecteur initial, comme si elle y avait été tapée : par exemple le programme par lequel un jeu démarre. Vide, rien n'est exécuté et l'invite attend. 127 caractères au plus. Elle est ignorée quand Démarrer depuis lance un système d'exploitation.",
 		"setting.vesamodelistheightlimit": "Limite de hauteur de la liste des modes VESA",
 		"setting.vesamodelistheightlimit.about": "La même limite pour la hauteur des modes vidéo VESA. 1024 est la limite propre à DOSBox-X, et 0 liste tous les modes.",
 		"setting.vesamodelistwidthlimit": "Limite de largeur de la liste des modes VESA",

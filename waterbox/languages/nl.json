@@ -126,6 +126,8 @@
 		"setting.soundblasterirq.about": "De interruptlijn (IRQ) die de Sound Blaster gebruikt. -1 gebruikt de fabrieksstandaard van het kaartmodel (7 voor de vroege kaarten, 5 voor een Sound Blaster 16), wat het installatieprogramma van een spel verwacht.",
 		"setting.soundblastermodel": "Model Sound Blaster",
 		"setting.soundblastermodel.about": "Welke geluidskaart de machine heeft. 'none' betekent geen kaart, zoals bij pc's van vóór 1987. 'gb' is de Game Blaster van Creative. 'sb1' en 'sb2' zijn de 8-bits Sound Blasters, 'sbpro1' en 'sbpro2' de stereo Sound Blaster Pro-kaarten, en 'sb16' en 'sb16vibra' de 16-bits. Kies de kaart waarvoor het spel is gemaakt. Een spel uit 1990 gebruikt de extra functies van een sb16 niet, en een spel uit 1995 weigert misschien een sb1.",
+		"setting.startcommand": "Startopdracht",
+		"setting.startcommand.about": "Een opdracht die de DOS-prompt uitvoert zodra die op het Beginstation staat, alsof ze daar getypt was: bijvoorbeeld het programma waarmee een spel start. Leeg wordt er niets uitgevoerd en wacht de prompt. Hoogstens 127 tekens. Het wordt genegeerd als Opstarten vanaf een besturingssysteem start.",
 		"setting.vesamodelistheightlimit": "Hoogtelimiet van de VESA-modeslijst",
 		"setting.vesamodelistheightlimit.about": "Dezelfde limiet voor de hoogte van VESA-videomodi. 1024 is de eigen limiet van DOSBox-X, en 0 toont elke modus.",
 		"setting.vesamodelistwidthlimit": "Breedtelimiet van de VESA-modeslijst",

@@ -230,8 +230,9 @@ w98.hdd, the same inputs left the old core's cursor at about (575,265) and the
 fixed core's at about (511,365): the +63/100 the report measured.
 
 Chimera: joystick axes ride the existing axis channel (analog, an
-improvement over BizHawk's digital-only sticks); mouse position/speed are
-axes, its buttons are buttons.
+improvement over BizHawk's digital-only sticks: "Analog sticks and a start
+command" at the end of this file); mouse position/speed are axes, its buttons
+are buttons.
 
 #### The VMware absolute pointer (2026-09-22, issue #135)
 
@@ -1383,3 +1384,39 @@ pressed: the BIOS, then DOS) and compares the states at frames 100, 200 and
 seconds). Before the change it named `_render`, the picture, its size and
 the driver's copy; with only `g_videoOut` put back in the state, broken on
 purpose, it failed and named `g_videoOut`.
+
+## Analog sticks and a start command (2026-12-10)
+
+Asked for by a DOS racing game's TAS (Indianapolis 500: The Simulation,
+1989), whose joystick steering is analog: the game times the game port's
+one-shot and steers by the square of the stick's offset, so a digital stick
+(-1, 0, +1) can only drive at full lock or straight. Its start-up also reads
+the timer to seed its random numbers, so the frame the program starts on
+matters, and typing its name at the prompt moved that frame with the typing.
+
+- Four axes after the mouse's: `P1 Joystick X`, `P1 Joystick Y`,
+  `P2 Joystick X`, `P2 Joystick Y`, 0..65535, neutral 32768 (gen-config.py;
+  movie columns `j1X j1Y j2X j2Y`). The stick's position is (value - 32768) /
+  32768: DOSBox-X's own scale for a host stick (sdlmain's axis / 32768.0), so
+  a movie's value is the position the SDL build would get from a real stick.
+  0..65535 rather than -32768..32767 because a movie cell holds -9999..99999.
+- waterbox.cpp's SetAxis 4-7 store the offset from the centre in WbxJoy's new
+  `x`, `y` (int16); the driver (dosbox-driver.cpp, dosdrv_frame) sets
+  `stick[i].xpos/ypos` = x / 32768.0, y / 32768.0, then a held digital
+  direction overrides its axis with -1 or +1 as before. A stick that is not
+  enabled is centred. With every axis at its neutral the machine is the one
+  the digital core ran: the existing movies do not change.
+- `startCommand` (string, sync, default empty): appended to the autoexec
+  after the Initial Drive's line, CR/LF removed, at most 127 characters; not
+  used when Boot From starts an operating system. The command runs on the
+  same frame in every run, which typing could not promise across builds.
+- Gate: `input:joystick-analog` (JOYAXIS.COM counts the reads until each of
+  the game port's four axis bits drops and writes the counts to the screen;
+  the exercise's EX_MODE_ANALOG moves the four axes alone, a new position
+  every 8 frames) and `startCommand` (the setting runs JOYAXIS from the test
+  CD; native == sandbox; differs from the bare prompt).
+- Proved on the game (the TAS's own checks, outside this repository): a
+  1,500-step drive played on this core through chimera-mcp frame by frame,
+  the stick on the 1/32768 grid, matched the game's simulation as the TAS's
+  model computed it after every step.
+

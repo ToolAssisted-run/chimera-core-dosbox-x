@@ -177,6 +177,14 @@ axes = [
     {"name": "Mouse Position Y", "min": 0, "max": 65535, "neutral": 32768},
     {"name": "Mouse Speed X", "min": -180, "max": 180, "neutral": 0},
     {"name": "Mouse Speed Y", "min": -180, "max": 180, "neutral": 0},
+    # the joysticks' sticks, analog, an absolute position as the mouse's is
+    # (0..65535, the centre 32768: a movie's line holds -9999 to 99999); the
+    # stick's position is (value - 32768) / 32768, DOSBox-X's own scale for a
+    # host stick (sdl_mapper.cpp: the SDL axis value / 32768.0)
+    {"name": "P1 Joystick X", "min": 0, "max": 65535, "neutral": 32768},
+    {"name": "P1 Joystick Y", "min": 0, "max": 65535, "neutral": 32768},
+    {"name": "P2 Joystick X", "min": 0, "max": 65535, "neutral": 32768},
+    {"name": "P2 Joystick Y", "min": 0, "max": 65535, "neutral": 32768},
 ]
 
 # ---- the ten machines, as PRESETS -----------------------------------------
@@ -416,7 +424,8 @@ MNEMONICS = {
 }
 AXIS_HEADERS = {
     "Mouse Position X": "mpX", "Mouse Position Y": "mpY", "Mouse Speed X": "msX",
-    "Mouse Speed Y": "msY",
+    "Mouse Speed Y": "msY", "P1 Joystick X": "j1X", "P1 Joystick Y": "j1Y",
+    "P2 Joystick X": "j2X", "P2 Joystick Y": "j2Y",
 }
 SYSTEM_NAMES = {
     "DOS": "MS-DOS",
@@ -475,7 +484,7 @@ config = {
         "buttons": buttons,
         "mnemonics": mnemonics_for(buttons),
         "axes": with_headers(axes),
-        "_axes_note": "Mouse position is an absolute point on the guest screen, 0..65535 across whatever the machine is drawing right now - a DOS box changes video mode whenever it likes, so the wire carries a fraction and the driver converts it against the live mode. It applies only while the Mouse Set Position button is held: then the pointer is put there and the speeds are ignored. While the button is not held the position is ignored, the pointer stays where it is, and Mouse Speed - the per-frame relative movement, in guest pixels - moves it. The frontend feeds these through SetAxis before every frame."
+        "_axes_note": "Mouse position is an absolute point on the guest screen, 0..65535 across whatever the machine is drawing right now - a DOS box changes video mode whenever it likes, so the wire carries a fraction and the driver converts it against the live mode. It applies only while the Mouse Set Position button is held: then the pointer is put there and the speeds are ignored. While the button is not held the position is ignored, the pointer stays where it is, and Mouse Speed - the per-frame relative movement, in guest pixels - moves it. The frontend feeds these through SetAxis before every frame. P1/P2 Joystick X/Y are the sticks' positions, 0 (left, up) to 65535 (right, down), the centre 32768: the position is (value - 32768) / 32768, as DOSBox-X takes a host stick's axis. A held Joystick Up/Down/Left/Right button puts its axis at the end instead, so a movie made with the buttons alone plays as before."
     },
     "extensions": {
         ".ima": "DOS", ".img": "DOS", ".xdf": "DOS", ".fdi": "DOS",
@@ -748,6 +757,15 @@ config = {
                 "the prompt is then never shown."),
             "type": "enum", "options": ["auto", "a", "c", "d"], "default": "auto",
             "sync": True
+        },
+        {
+            "name": "startCommand", "display": text("setting.startcommand", "Start Command"),
+            "description": text("setting.startcommand.about", "A command the DOS prompt runs as soon as it is on the "
+                "Initial Drive, as if it were typed there: the program a "
+                "game starts with, for example. Empty runs nothing and the "
+                "prompt waits. At most 127 characters. It is ignored when "
+                "Boot From starts an operating system."),
+            "type": "string", "default": "", "sync": True
         },
         # ---- devices that are nothing without their ROM (chimera additions;
         # the defaults change nothing, so a BizHawk movie's machine is intact)

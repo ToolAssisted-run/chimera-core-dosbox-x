@@ -126,6 +126,8 @@
 		"setting.soundblasterirq.about": "Keskeytyslinja (IRQ), jota Sound Blaster käyttää. -1 käyttää kortin mallin tehdasasetusta (7 varhaisille korteille ja 5 Sound Blaster 16:lle), mitä pelin asennusohjelma odottaa.",
 		"setting.soundblastermodel": "Sound Blaster -malli",
 		"setting.soundblastermodel.about": "Mikä äänikortti koneessa on. 'none' tarkoittaa ei korttia, kuten PC:issä ennen vuotta 1987. 'gb' on Creativen Game Blaster. 'sb1' ja 'sb2' ovat 8-bittisiä Sound Blastereita, 'sbpro1' ja 'sbpro2' stereo-Sound Blaster Pro -kortteja, ja 'sb16' ja 'sb16vibra' 16-bittisiä. Valitse kortti, jolle peli on tehty. Vuoden 1990 peli ei käytä sb16:n lisäominaisuuksia, ja vuoden 1995 peli saattaa kieltäytyä sb1:stä.",
+		"setting.startcommand": "Käynnistyskomento",
+		"setting.startcommand.about": "Komento, jonka DOS-kehote suorittaa heti, kun se on Alkuperäisellä asemalla, ikään kuin se olisi kirjoitettu siihen: esimerkiksi ohjelma, jolla peli alkaa. Tyhjänä mitään ei suoriteta ja kehote odottaa. Enintään 127 merkkiä. Se ohitetaan, kun Käynnistys asemasta käynnistää käyttöjärjestelmän.",
 		"setting.vesamodelistheightlimit": "VESA-tilaluettelon korkeusraja",
 		"setting.vesamodelistheightlimit.about": "Sama raja VESA-videotilojen korkeudelle. 1024 on DOSBox-X:n oma raja, ja 0 luettelee kaikki tilat.",
 		"setting.vesamodelistwidthlimit": "VESA-tilaluettelon leveysraja",

@@ -486,6 +486,7 @@ else
 fi
 
 # ---- the input leg ---------------------------------------------------------
+# (the startCommand leg, after it, runs JOYAXIS from the test CD too)
 # Mouse and joystick, witnessed by tiny hand-assembled DOS programs delivered
 # on the test CD (gen-testcom.py): JOYTEST renders the game port's button
 # byte into video memory, MOUSETEST polls INT 33h and renders position and
@@ -494,7 +495,7 @@ fi
 # the frontend's exact path - on the other. Differential (exercised vs quiet
 # must differ) plus native==sandbox==rerecord.
 python3 "$here/tests/gen-testcom.py" "$work/coms" >/dev/null
-python3 "$here/tests/gen-testiso.py" "$work/input.iso" 	JOYTEST.COM="$work/coms/JOYTEST.COM" MOUSETEST.COM="$work/coms/MOUSETEST.COM" VMWTEST.COM="$work/coms/VMWTEST.COM" POSTEST.COM="$work/coms/POSTEST.COM" MODETEST.COM="$work/coms/MODETEST.COM" MICKTEST.COM="$work/coms/MICKTEST.COM" MODEMICK.COM="$work/coms/MODEMICK.COM" PORTTEST.COM="$work/coms/PORTTEST.COM" PORTMICK.COM="$work/coms/PORTMICK.COM" FPUXTEST.COM="$work/coms/FPUXTEST.COM" >/dev/null
+python3 "$here/tests/gen-testiso.py" "$work/input.iso" 	JOYTEST.COM="$work/coms/JOYTEST.COM" JOYAXIS.COM="$work/coms/JOYAXIS.COM" MOUSETEST.COM="$work/coms/MOUSETEST.COM" VMWTEST.COM="$work/coms/VMWTEST.COM" POSTEST.COM="$work/coms/POSTEST.COM" MODETEST.COM="$work/coms/MODETEST.COM" MICKTEST.COM="$work/coms/MICKTEST.COM" MODEMICK.COM="$work/coms/MODEMICK.COM" PORTTEST.COM="$work/coms/PORTTEST.COM" PORTMICK.COM="$work/coms/PORTMICK.COM" FPUXTEST.COM="$work/coms/FPUXTEST.COM" >/dev/null
 inputframes=500
 inputleg() {
 	name="$1"; cmd="$2"; joyflag="$3"; exflag="${4:---exercise}"
@@ -522,6 +523,11 @@ inputleg() {
 }
 inputleg joystick 'd:\joytest.com
 ' --joysticks
+# The sticks' analog axes (P1/P2 Joystick X/Y, SetAxis 4-7): JOYAXIS times
+# the game port's four one-shots, so where each stick points changes the
+# screen; the exercise moves the axes alone.
+inputleg joystick-analog 'd:\joyaxis.com
+' --joysticks --exercise-analog
 inputleg mouse 'd:\mousetest.com
 ' ""
 # Mouse Position alone, both speeds zero: moves by how far the position moved,
@@ -554,6 +560,24 @@ elif [ "$vmwn" != "$vmwb" ]; then
 	echo "FAIL input:vmware-position (native $vmwn vs sandbox $vmwb)"; fail=1
 else
 	echo "PASS input:vmware-position (the guest reads back $vmwn, native==sandbox)"
+fi
+
+# The Start Command setting: the prompt runs it once it is on the Initial
+# Drive, as if it were typed there. JOYAXIS from the test CD (D:) writes the
+# game port's timings over the top of the screen, so a run that started it
+# draws what a run left at the bare prompt does not; the sandbox reads the
+# setting through its own settings channel, and native and sandbox must agree.
+scnat="$(timeout 600 "$rn" --workdir "$work/sc-n" --frames 300 --gate --rom "$work/input.iso" --joysticks --setting startCommand=joyaxis 2>/dev/null | digests)"
+scbox="$(timeout 900 "$rw" "$core" --frames 300 --rom "$work/input.iso" --joysticks --setting startCommand=joyaxis 2>/dev/null | digests)"
+scoff="$(timeout 900 "$rw" "$core" --frames 300 --rom "$work/input.iso" --joysticks 2>/dev/null | digests)"
+if [ -z "$scnat" ] || [ -z "$scbox" ]; then
+	echo "FAIL startCommand (a run produced no digests)"; fail=1
+elif [ "$scnat" != "$scbox" ]; then
+	echo "FAIL startCommand (native vs sandbox)"; fail=1
+elif [ "$scbox" = "$scoff" ]; then
+	echo "FAIL startCommand (the sandbox ignored the setting: it drew the bare prompt)"; fail=1
+else
+	echo "PASS startCommand (the prompt ran the command, native == sandbox)"
 fi
 
 # WHERE THE CURSOR ACTUALLY IS, as a number, checked against a position worked

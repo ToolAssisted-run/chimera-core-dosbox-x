@@ -23,6 +23,7 @@
 
 typedef struct {
 	int32_t posX, posY, spdX, spdY;
+	int32_t joy1X, joy1Y, joy2X, joy2Y; /* the sticks' axes, 0..65535 (32768 the centre) */
 	uint8_t mouseL, mouseR;
 	uint8_t mouseSet; /* Mouse Set Position: the position applies while it is held */
 	uint8_t joyUp, joyDown, joyLeft, joyRight, joyB1, joyB2;
@@ -40,10 +41,16 @@ typedef struct {
  * be 0..800 by 0..600 here, which was neither the plane the config declared
  * (2560x2048) nor the one the driver divided by, and feeding only the bottom
  * third of the declared range is why the gate never noticed they disagreed. */
-static inline ExLevels exercise_levels_mode(long frame, int positionOnly)
+#define EX_MODE_GENERAL 0
+#define EX_MODE_POSITION 1 /* the mouse's position alone (positionOnly) */
+#define EX_MODE_ANALOG 2   /* the sticks' axes alone */
+
+static inline ExLevels exercise_levels_mode(long frame, int mode)
 {
+	const int positionOnly = mode == EX_MODE_POSITION;
 	ExLevels e;
 	e.posX = 32768; e.posY = 32768; e.spdX = 0; e.spdY = 0; /* the declared neutral: the middle of the screen */
+	e.joy1X = 32768; e.joy1Y = 32768; e.joy2X = 32768; e.joy2Y = 32768; /* the sticks' centre */
 	e.mouseL = 0; e.mouseR = 0; e.mouseSet = 0;
 	e.joyUp = 0; e.joyDown = 0; e.joyLeft = 0; e.joyRight = 0;
 	e.joyB1 = 0; e.joyB2 = 0;
@@ -76,6 +83,21 @@ static inline ExLevels exercise_levels_mode(long frame, int positionOnly)
 		e.mouseSet = 1;
 		e.posX = (int32_t)((step >> 16) % 65536);
 		e.posY = (int32_t)((step >> 32) % 65536);
+	}
+	if (mode == EX_MODE_ANALOG) {
+		/* NOTHING but the sticks' four axes, a new position every 8 frames
+		 * over the whole range: the digital directions would move the stick
+		 * to its ends by themselves, and the buttons would change the screen
+		 * without the axes. The mouse stays at the declared neutral. */
+		const uint64_t step = (uint64_t)(frame / 8) * 2862933555777941757ULL + 3037000493ULL;
+		e.posX = 32768; e.posY = 32768; e.spdX = 0; e.spdY = 0;
+		e.mouseL = 0; e.mouseR = 0; e.mouseSet = 0;
+		e.joyUp = 0; e.joyDown = 0; e.joyLeft = 0; e.joyRight = 0;
+		e.joyB1 = 0; e.joyB2 = 0;
+		e.joy1X = (int32_t)((step >> 8) % 65536);
+		e.joy1Y = (int32_t)((step >> 24) % 65536);
+		e.joy2X = (int32_t)((step >> 40) % 65536);
+		e.joy2Y = (int32_t)((step >> 48) % 65536);
 	}
 	return e;
 }

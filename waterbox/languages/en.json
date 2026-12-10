@@ -126,6 +126,8 @@
 		"setting.soundblasterirq.about": "The interrupt line (IRQ) the Sound Blaster uses. -1 uses the card model's factory default (7 for the early cards, 5 for a Sound Blaster 16), which is what a game's setup program expects.",
 		"setting.soundblastermodel": "Sound Blaster Model",
 		"setting.soundblastermodel.about": "Which sound card the machine has. 'none' means no card, as in PCs before 1987. 'gb' is Creative's Game Blaster. 'sb1' and 'sb2' are the 8-bit Sound Blasters, 'sbpro1' and 'sbpro2' the stereo Sound Blaster Pro cards, and 'sb16' and 'sb16vibra' the 16-bit ones. Choose the card the game was written for. A game from 1990 does not use the extra features of an sb16, and a game from 1995 may refuse an sb1.",
+		"setting.startcommand": "Start Command",
+		"setting.startcommand.about": "A command the DOS prompt runs as soon as it is on the Initial Drive, as if it were typed there: the program a game starts with, for example. Empty runs nothing and the prompt waits. At most 127 characters. It is ignored when Boot From starts an operating system.",
 		"setting.vesamodelistheightlimit": "VESA Mode List Height Limit",
 		"setting.vesamodelistheightlimit.about": "The same limit for the height of VESA video modes. 1024 is DOSBox-X's own limit, and 0 lists every mode.",
 		"setting.vesamodelistwidthlimit": "VESA Mode List Width Limit",

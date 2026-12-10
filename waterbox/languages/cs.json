@@ -126,6 +126,8 @@
 		"setting.soundblasterirq.about": "Přerušovací linka (IRQ), kterou Sound Blaster používá. -1 použije továrně nastavenou hodnotu modelu karty (7 u raných karet, 5 u Sound Blasteru 16), což očekává instalační program hry.",
 		"setting.soundblastermodel": "Model Sound Blasteru",
 		"setting.soundblastermodel.about": "Jakou zvukovou kartu stroj má. 'none' znamená žádnou kartu, jako u PC před rokem 1987. 'gb' je Game Blaster firmy Creative. 'sb1' a 'sb2' jsou osmibitové Sound Blastery, 'sbpro1' a 'sbpro2' stereofonní karty Sound Blaster Pro a 'sb16' a 'sb16vibra' šestnáctibitové. Zvolte kartu, pro kterou byla hra napsána. Hra z roku 1990 nepoužívá dodatečné funkce sb16 a hra z roku 1995 může odmítnout sb1.",
+		"setting.startcommand": "Spouštěcí příkaz",
+		"setting.startcommand.about": "Příkaz, který výzva DOSu spustí, jakmile je na Počáteční jednotce, jako by byl napsán tam: například program, kterým začíná hra. Prázdný nespustí nic a výzva čeká. Nejvýše 127 znaků. Ignoruje se, když Spustit z spouští operační systém.",
 		"setting.vesamodelistheightlimit": "Omezení výšky seznamu režimů VESA",
 		"setting.vesamodelistheightlimit.about": "Stejný limit pro výšku videorežimů VESA. 1024 je vlastní limit emulátoru DOSBox-X a 0 vypíše každý režim.",
 		"setting.vesamodelistwidthlimit": "Omezení šířky seznamu režimů VESA",

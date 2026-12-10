@@ -126,6 +126,8 @@
 		"setting.soundblasterirq.about": "Sound Blaster'ın kullandığı kesme hattı (IRQ). -1, kart modelinin fabrika varsayılanını kullanır (erken kartlarda 7, Sound Blaster 16'da 5); bir oyunun kurulum programının beklediği de budur.",
 		"setting.soundblastermodel": "Sound Blaster Modeli",
 		"setting.soundblastermodel.about": "Makinenin hangi ses kartına sahip olduğu. 'none', 1987'den önceki PC'lerde olduğu gibi kart olmadığı anlamına gelir. 'gb', Creative'in Game Blaster'ıdır. 'sb1' ve 'sb2' 8 bitlik Sound Blaster'lar, 'sbpro1' ve 'sbpro2' stereo Sound Blaster Pro kartları, 'sb16' ve 'sb16vibra' ise 16 bitlik olanlardır. Oyunun yazıldığı kartı seçin. 1990 tarihli bir oyun sb16'nın ek özelliklerini kullanmaz; 1995 tarihli bir oyun ise sb1'i reddedebilir.",
+		"setting.startcommand": "Başlangıç Komutu",
+		"setting.startcommand.about": "DOS isteminin Başlangıç Sürücüsü'ne geçer geçmez, oraya yazılmış gibi çalıştırdığı komut: örneğin bir oyunun başladığı program. Boşsa hiçbir şey çalıştırılmaz ve istem bekler. En fazla 127 karakter. Şuradan Başlat bir işletim sistemini başlattığında bu yok sayılır.",
 		"setting.vesamodelistheightlimit": "VESA Kip Listesi Yükseklik Sınırı",
 		"setting.vesamodelistheightlimit.about": "VESA video kiplerinin yüksekliği için aynı sınır. 1024, DOSBox-X'in kendi sınırıdır; 0 ise her kipi listeler.",
 		"setting.vesamodelistwidthlimit": "VESA Kip Listesi Genişlik Sınırı",
