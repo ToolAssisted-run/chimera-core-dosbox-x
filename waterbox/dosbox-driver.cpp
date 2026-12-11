@@ -3,6 +3,11 @@
 // input injection) are unchanged; the ECL_EXPORT surface became the dosdrv_*
 // API so the native reference build and the guest share every line.
 #include "dosbox-driver.h"
+#ifdef CHIMERA_GUEST
+#include <emulibc.h>
+#else
+#define ECL_INVISIBLE // the native reference has no savestates
+#endif
 
 #include <libco.h>
 
@@ -597,10 +602,19 @@ bool dosdrv_hdd_read(uint64_t offset, void *dst, size_t len)
 }
 
 // ---- video: copied on demand when the render path says so -----------------
-static uint32_t *_videoBuffer = nullptr;
-static size_t _videoBufferSize = 0;
-static int _videoWidth = 0;
-static int _videoHeight = 0;
+// The copy, its size and the switch below are in no savestate. Chimera's
+// Turbo seek runs frames without drawing them and stores states on the way,
+// and a state stored there must be the same bytes as one stored after the
+// same frames drawn. Every frame drawn copies the whole picture again and
+// the machine never reads it, so it is only output. It is a fixed buffer,
+// not one allocated on the first frame drawn: an allocation made only on
+// frames drawn moved everything the heap gave out after it.
+static constexpr size_t VIDEO_MAX_PIXELS = 2560 * 2048; // waterbox.cpp's VID_MAX
+ECL_INVISIBLE static uint32_t _videoPixels[VIDEO_MAX_PIXELS];
+ECL_INVISIBLE static uint32_t *_videoBuffer = nullptr;
+ECL_INVISIBLE static size_t _videoBufferSize = 0;
+ECL_INVISIBLE static int _videoWidth = 0;
+ECL_INVISIBLE static int _videoHeight = 0;
 
 // Turbo. DOSBox-X has its own render kill switch - render.disablerender, the
 // one behind its headless mode - and it is NOT usable here: switching it on
@@ -609,7 +623,7 @@ static int _videoHeight = 0;
 // wired into the VGA's event scheduling, so refusing a frame is a decision the
 // emulated hardware notices. What is left, and is certainly safe, is the copy
 // out: the finished surface never reaches this core's frame buffer.
-static bool _render = true;
+ECL_INVISIBLE static bool _render = true;
 
 void dosdrv_set_rendering(bool on)
 {
@@ -642,17 +656,12 @@ void doRenderUpdateCallback()
 	const size_t pitch = (size_t)sdl.surface->pitch;
 	if (pitch < rowBytes) return;   // not 32 bits deep: nothing safe to copy
 
-	bool allocateBuffer = false;
-	if (w != _videoWidth) { allocateBuffer = true; _videoWidth = w; }
-	if (h != _videoHeight) { allocateBuffer = true; _videoHeight = h; }
-
+	// a mode too big for the buffer is a black frame, not a write past it
+	if ((size_t)w * (size_t)h > VIDEO_MAX_PIXELS) { _videoBuffer = nullptr; _videoWidth = _videoHeight = 0; _videoBufferSize = 0; return; }
+	_videoBuffer = _videoPixels;
+	_videoWidth = w;
+	_videoHeight = h;
 	_videoBufferSize = rowBytes * (size_t)h;
-	if (allocateBuffer) {
-		if (_videoBuffer != nullptr) free(_videoBuffer);
-		_videoBuffer = (uint32_t *)malloc(_videoBufferSize);
-	}
-	// a mode too big for the guest's heap is a black frame, not a write to null
-	if (_videoBuffer == nullptr) { _videoWidth = _videoHeight = 0; _videoBufferSize = 0; return; }
 
 	const uint8_t *src = (const uint8_t *)sdl.surface->pixels;
 	uint8_t *dst = (uint8_t *)_videoBuffer;

@@ -1350,3 +1350,36 @@ this, because it needs a guest that turns on the Voodoo's output over an
 SVGA desktop with a hardware pointer; Glide pass-through (`glide=true`)
 overrides the VGA the same way but was not run; the aarch64 and Windows
 builds were not built or run.
+
+## A state stored in a Turbo seek is the one stored drawn (2026-12-11)
+
+Chimera's Turbo seek runs frames without drawing them
+(`SetRenderingEnabled(0)`) and stores states on the way, and TAStudio's
+state history check compares those states with states stored on the same
+frames played normally. Here they were not the same bytes, in 723 places
+after 100 frames of the test disk's boot. The picture handed out
+(`g_videoOut`), its size and whether there is one yet (`g_vidW`, `g_vidH`,
+`g_videoValid`), the driver's copy of the finished surface and its size
+(`_videoBuffer`, `_videoWidth`, `_videoHeight`) and the driver's switch
+(`_render`) were all in memory a state holds, and written only on frames
+drawn. And the driver's copy was allocated on the first frame drawn, so in a
+run with no frame drawn everything the heap gave out after it was elsewhere:
+most of the 723 places were pointers that differed.
+
+All of them are now in no state (`ECL_INVISIBLE`), and the driver's copy is
+a fixed buffer of the largest picture (2560 by 2048) instead of one
+allocated when the size changes. Every frame drawn copies the whole picture
+again and the machine never reads these, so they are only output. The
+RENDER layer and the VGA run exactly as before, drawn or not; the surface
+they draw into stays in the state, since the RENDER layer redraws only the
+rows that changed. A state of the test disk's boot at frame 299, every
+frame drawn, went from 11,663,486 to 9,363,588 bytes.
+
+The owner decided that every core's test script runs Chimera's check for
+this (user-decided, 2026-12-10). The frontend test's `engine:turbo-states`
+plays the savedata test's project (the test disk, 300 frames with nothing
+pressed: the BIOS, then DOS) and compares the states at frames 100, 200 and
+300 stored drawn and not drawn (`chimera-run --check-turbo-states`, about 4
+seconds). Before the change it named `_render`, the picture, its size and
+the driver's copy; with only `g_videoOut` put back in the state, broken on
+purpose, it failed and named `g_videoOut`.

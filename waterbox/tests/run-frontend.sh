@@ -190,6 +190,17 @@ PYMOVIE
 	else
 		report "savedata:engine" FAIL "engine vs sandbox export trees differ"
 	fi
+	# a Turbo seek runs frames without drawing them and stores states on the
+	# way: each must be the same bytes as a state stored after the same frames
+	# drawn (Chimera's check; the picture handed out is in no state). The
+	# boot changes the picture: the BIOS, then DOS.
+	if ( cd "$chimera_root" && LD_LIBRARY_PATH="$chimera_root/build/dll" timeout 900 "$crun" \
+		--project "$work/sd.chimeraProject" "$package" --files "$work" --check-turbo-states 100,200,300 ) \
+		> "$work/turbo.log" 2>&1; then
+		report "engine:turbo-states" PASS "states stored at frames 100, 200 and 300 of the boot are the same bytes drawn or not"
+	else
+		report "engine:turbo-states" FAIL "$(grep -m1 "^turbo-states frame .*differs" "$work/turbo.log") $(grep -m1 "^turbo-states  " "$work/turbo.log") (tests/work/turbo.log)"
+	fi
 fi
 
 echo

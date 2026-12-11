@@ -125,17 +125,22 @@ static int g_forceFPSDenominator = 0;
 // ---- video: the live size, clamped to the config's buffer capacity --------
 
 static constexpr int VID_MAX_W = 2560, VID_MAX_H = 2048; // BizHawk's SVGA_MAX plane
-static uint32_t g_videoOut[VID_MAX_W * VID_MAX_H];
-static int g_vidW = 720, g_vidH = 400; // the text mode every machine boots in
-static bool g_videoValid = false;      // no frame rendered yet
+// The picture handed out, its size and whether there is one yet are in no
+// savestate: a Turbo seek runs frames without drawing them and stores states
+// on the way, and a state stored there must be the same bytes as one stored
+// after the same frames drawn. Every frame drawn writes them again and the
+// machine never reads them, so they are only output.
+ECL_INVISIBLE static uint32_t g_videoOut[VID_MAX_W * VID_MAX_H];
+ECL_INVISIBLE static int g_vidW = 720, g_vidH = 400; // the text mode every machine boots in
+ECL_INVISIBLE static bool g_videoValid = false;      // no frame rendered yet
 
 /* Turbo. The host sets this to 0 when nobody is going to look at the frame, and
- * DOSBox-X's RENDER layer stops producing pixels; the VGA is timed exactly as
- * before. ECL_INVISIBLE because it is the frontend's policy for the moment, not
- * part of the machine: a state saved while fast-forwarding must not put the
- * machine back into it when it is loaded to be looked at. The RENDER layer's own
- * copy of the flag IS inside the savestate, which is why the export writes
- * both and the engine re-sends after every load. */
+ * the finished picture is not copied out; the VGA and DOSBox-X's RENDER layer
+ * run exactly as before. ECL_INVISIBLE because it is the frontend's policy for
+ * the moment, not part of the machine: a state saved while fast-forwarding must
+ * not put the machine back into it when it is loaded to be looked at, and must
+ * be the same bytes as one saved drawn. The driver's own copy of the flag
+ * (dosbox-driver.cpp) is in no savestate either. */
 ECL_INVISIBLE static int g_render = 1;
 
 static void refreshVideo(void)
