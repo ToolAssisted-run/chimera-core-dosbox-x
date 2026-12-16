@@ -70,6 +70,8 @@
 		"preset.1997_ibm_aptiva_2140.about": "En Pentium II på 233 MHz, 96 MB minne, SVGA-video med 8 MB videominne og et Sound Blaster 16 ViBRA. Disk- og CD-ROM-innstillingene er de en installasjon av Windows 95 eller 98 forventer.",
 		"preset.1999_ibm_thinkpad_240": "1999 IBM Thinkpad 240",
 		"preset.1999_ibm_thinkpad_240.about": "En Pentium III på 300 MHz, 128 MB minne, et S3 Trio64-skjermkort med 16 MB videominne og et Sound Blaster 16 ViBRA. Disk- og CD-ROM-innstillingene er de en installasjon av Windows 95 eller 98 forventer.",
+		"setting.badsector": "Svake diskettsektorer",
+		"setting.badsector.about": "En semikolonseparert liste over DRIVE:CYLINDER:HEAD:SECTOR:AH-oppføringer i heksadesimal (for eksempel 0:26:0:1:10;0:27:0:1:10). Når DOSBox-X leser en samsvarende diskettsektor gjennom INT 13h, overføres sektordataene normalt og den oppgitte AH-statusverdien rapporteres med carry nullstilt, slik at kopibeskyttelsessjekker for svake eller ECC-korrigerte sektorer lykkes. Tom deaktiverer det, høyst 255 tegn.",
 		"setting.bootdrive": "Start fra",
 		"setting.bootdrive.about": "Starter maskinen fra en stasjon i stedet for å vise DOS-ledeteksten. «a» starter fra et oppstartbart diskettbilde, og «c» starter et operativsystem installert på harddisken. «none» beholder den innebygde DOS-ledeteksten i DOSBox-X. Denne innstillingen ble lagt til for Chimera, og BizHawk-filmer bruker «none».",
 		"setting.cdrominsertiondelayms": "Forsinkelse ved innsetting av CD-ROM (ms)",

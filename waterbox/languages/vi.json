@@ -70,6 +70,8 @@
 		"preset.1997_ibm_aptiva_2140.about": "Pentium II ở 233 MHz, 96 MB bộ nhớ, video SVGA với 8 MB bộ nhớ video và Sound Blaster 16 ViBRA. Các cài đặt đĩa và CD-ROM là những cài đặt mà một bản cài Windows 95 hoặc 98 cần.",
 		"preset.1999_ibm_thinkpad_240": "1999 IBM Thinkpad 240",
 		"preset.1999_ibm_thinkpad_240.about": "Pentium III ở 300 MHz, 128 MB bộ nhớ, card video S3 Trio64 với 16 MB bộ nhớ video và Sound Blaster 16 ViBRA. Các cài đặt đĩa và CD-ROM là những cài đặt mà một bản cài Windows 95 hoặc 98 cần.",
+		"setting.badsector": "Sector đĩa mềm yếu",
+		"setting.badsector.about": "Danh sách các mục DRIVE:CYLINDER:HEAD:SECTOR:AH dạng thập lục phân phân cách bằng dấu chấm phẩy (ví dụ 0:26:0:1:10;0:27:0:1:10). Khi DOSBox-X đọc một sector đĩa mềm khớp qua INT 13h, nó truyền dữ liệu sector bình thường và báo giá trị trạng thái AH đã cho với cờ nhớ bằng 0, giúp vượt qua các kiểm tra chống sao chép tìm sector yếu hoặc được sửa ECC. Để trống để tắt, tối đa 255 ký tự.",
 		"setting.bootdrive": "Khởi động từ",
 		"setting.bootdrive.about": "Khởi động máy từ một ổ thay vì hiện dấu nhắc DOS. 'a' khởi động từ một ảnh đĩa mềm có thể khởi động, còn 'c' khởi động một hệ điều hành cài trên đĩa cứng. 'none' giữ dấu nhắc DOS có sẵn của DOSBox-X. Cài đặt này được thêm cho Chimera, và bản ghi BizHawk dùng 'none'.",
 		"setting.cdrominsertiondelayms": "Độ trễ nạp CD-ROM (ms)",

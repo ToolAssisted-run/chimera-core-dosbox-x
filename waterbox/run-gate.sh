@@ -580,6 +580,31 @@ else
 	echo "PASS startCommand (the prompt ran the command, native == sandbox)"
 fi
 
+# The badSector setting: BADSTEST.COM on A: reads cylinder 0, head 0, sector 1
+# through INT 13h AH=02h. With badSector=0:0:0:1:10, it must receive AH=10h
+# with carry clear and the boot sector's 55 AA signature transferred, and the
+# sandbox (with rerecord) must match the native reference and differ from a run
+# without badSector.
+python3 "$here/tests/gen-testfloppy.py" "$work/badsec.img" BADSTEST.COM "@$work/coms/BADSTEST.COM" >/dev/null
+bsnat="$(timeout 600 "$rn" --workdir "$work/bs-n" --frames 300 --gate --rom "$work/badsec.img" --setting startCommand=badstest --setting badSector=0:0:0:1:10 --ram-slice 0x4F0 4 "$work/bs.bin" 2>/dev/null | digests)"
+bsbox="$(timeout 900 "$rw" "$core" --frames 300 --rom "$work/badsec.img" --setting startCommand=badstest --setting badSector=0:0:0:1:10 2>/dev/null | digests)"
+bsrr="$(timeout 1800 "$rw" "$core" --frames 300 --rom "$work/badsec.img" --setting startCommand=badstest --setting badSector=0:0:0:1:10 --rerecord 2>/dev/null | digests)"
+bsoff="$(timeout 900 "$rw" "$core" --frames 300 --rom "$work/badsec.img" --setting startCommand=badstest 2>/dev/null | digests)"
+bsvals="$(python3 -c "import sys; b=open(sys.argv[1],'rb').read(); print(f'{b[0]:02x}:{b[1]}:{b[2]}')" "$work/bs.bin" 2>/dev/null || true)"
+if [ -z "$bsnat" ] || [ -z "$bsbox" ]; then
+	echo "FAIL badSector (a run produced no digests)"; fail=1
+elif [ "$bsvals" != "10:0:1" ]; then
+	echo "FAIL badSector (wanted AH=10 CF=0 sig=1, got $bsvals)"; fail=1
+elif [ "$bsnat" != "$bsbox" ]; then
+	echo "FAIL badSector (native vs sandbox)"; fail=1
+elif [ "$bsbox" != "$bsrr" ]; then
+	echo "FAIL badSector (rerecord diverges)"; fail=1
+elif [ "$bsbox" = "$bsoff" ]; then
+	echo "FAIL badSector (the sandbox ignored the setting: same run as without badSector)"; fail=1
+else
+	echo "PASS badSector (INT 13h returned AH=10 CF=0 with sector data, native==sandbox==rerecord)"
+fi
+
 # WHERE THE CURSOR ACTUALLY IS, as a number, checked against a position worked
 # out without the core's help (issue #135 follow-up, 2026-09-22). Mouse Position
 # X/Y is a FRACTION of the guest's screen, 0..65535, and the driver resolves it

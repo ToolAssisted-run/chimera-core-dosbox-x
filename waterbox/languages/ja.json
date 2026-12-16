@@ -70,6 +70,8 @@
 		"preset.1997_ibm_aptiva_2140.about": "233 MHz の Pentium II、96 MB のメモリー、8 MB のビデオメモリーを持つ SVGA ビデオと Sound Blaster 16 ViBRA。ディスクと CD-ROM の設定は、Windows 95 または 98 のインストールが想定するものです。",
 		"preset.1999_ibm_thinkpad_240": "1999 IBM Thinkpad 240",
 		"preset.1999_ibm_thinkpad_240.about": "300 MHz の Pentium III、128 MB のメモリー、16 MB のビデオメモリーを持つ S3 Trio64 ビデオカードと Sound Blaster 16 ViBRA。ディスクと CD-ROM の設定は、Windows 95 または 98 のインストールが想定するものです。",
+		"setting.badsector": "弱いフロッピーセクタ",
+		"setting.badsector.about": "セミコロン区切りの DRIVE:CYLINDER:HEAD:SECTOR:AH（16進数、例: 0:26:0:1:10;0:27:0:1:10）のリストです。DOSBox-X が INT 13h で一致するフロッピーセクタを読むと、セクタデータを通常どおり転送し、キャリーをクリアして指定された AH ステータス値を返すため、弱いセクタや ECC 訂正済みセクタを探すコピープロテクトを通過できます。空にすると無効になり、最大 255 文字です。",
 		"setting.bootdrive": "起動元",
 		"setting.bootdrive.about": "DOS のプロンプトを表示する代わりに、ドライブから本体を起動します。'a' は起動可能なフロッピーイメージから、'c' はハードディスクにインストールされたオペレーティングシステムから起動します。'none' は、DOSBox-X 内蔵の DOS プロンプトのままにします。この設定は Chimera のために追加されたもので、BizHawk のムービーは 'none' を使います。",
 		"setting.cdrominsertiondelayms": "CD-ROM の挿入待ち時間（ms）",

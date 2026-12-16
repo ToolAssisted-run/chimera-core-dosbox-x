@@ -70,6 +70,8 @@
 		"preset.1997_ibm_aptiva_2140.about": "233 MHz'de bir Pentium II, 96 MB bellek, 8 MB video belleğine sahip SVGA video ve bir Sound Blaster 16 ViBRA. Disk ve CD-ROM ayarları, Windows 95 ya da 98 kurulumunun beklediği ayarlardır.",
 		"preset.1999_ibm_thinkpad_240": "1999 IBM Thinkpad 240",
 		"preset.1999_ibm_thinkpad_240.about": "300 MHz'de bir Pentium III, 128 MB bellek, 16 MB video belleğine sahip bir S3 Trio64 video kartı ve bir Sound Blaster 16 ViBRA. Disk ve CD-ROM ayarları, Windows 95 ya da 98 kurulumunun beklediği ayarlardır.",
+		"setting.badsector": "Zayıf Disket Sektörleri",
+		"setting.badsector.about": "Onaltılık biçimde noktalı virgül ile ayrılmış DRIVE:CYLINDER:HEAD:SECTOR:AH girdileri listesi (örneğin 0:26:0:1:10;0:27:0:1:10). DOSBox-X, INT 13h üzerinden eşleşen bir disket sektörünü okuduğunda sektör verisini normal şekilde aktarır ve belirtilen AH durum değerini elde bayrağı temiz olarak bildirir; böylece zayıf veya ECC ile düzeltilmiş sektör arayan kopya koruma kontrolleri geçer. Boş bırakmak devre dışı bırakır, en fazla 255 karakter.",
 		"setting.bootdrive": "Şuradan Başlat",
 		"setting.bootdrive.about": "Makineyi DOS istemi yerine bir sürücüden başlatır. 'a' önyüklenebilir bir disket görüntüsünden, 'c' ise sabit diske kurulu bir işletim sisteminden başlatır. 'none', DOSBox-X'in yerleşik DOS istemini tutar. Bu ayar Chimera için eklendi; BizHawk filmleri 'none' kullanır.",
 		"setting.cdrominsertiondelayms": "CD-ROM Takma Gecikmesi (ms)",

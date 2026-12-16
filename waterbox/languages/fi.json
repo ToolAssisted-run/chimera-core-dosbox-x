@@ -70,6 +70,8 @@
 		"preset.1997_ibm_aptiva_2140.about": "Pentium II 233 MHz:llä, 96 MB muistia, SVGA-näyttö 8 MB:n näytönmuistilla ja Sound Blaster 16 ViBRA. Levy- ja CD-ROM-asetukset ovat ne, joita Windows 95:n tai 98:n asennus odottaa.",
 		"preset.1999_ibm_thinkpad_240": "1999 IBM Thinkpad 240",
 		"preset.1999_ibm_thinkpad_240.about": "Pentium III 300 MHz:llä, 128 MB muistia, S3 Trio64 -näytönohjain 16 MB:n näytönmuistilla ja Sound Blaster 16 ViBRA. Levy- ja CD-ROM-asetukset ovat ne, joita Windows 95:n tai 98:n asennus odottaa.",
+		"setting.badsector": "Heikot levykesektorit",
+		"setting.badsector.about": "Puolipistein eroteltu luettelo DRIVE:CYLINDER:HEAD:SECTOR:AH-merkinnöistä heksadesimaalina (esimerkiksi 0:26:0:1:10;0:27:0:1:10). Kun DOSBox-X lukee vastaavan levykesektorin INT 13h -keskeytyksellä, se siirtää sektorin tiedot normaalisti ja palauttaa annetun AH-tila-arvon carry-lippu tyhjänä, jotta heikkoja tai ECC-korjattuja sektoreita etsivät kopiosuojaustarkistukset menevät läpi. Tyhjä poistaa käytöstä, enintään 255 merkkiä.",
 		"setting.bootdrive": "Käynnistys asemasta",
 		"setting.bootdrive.about": "Käynnistää koneen asemasta DOS-kehotteen sijaan. 'a' käynnistyy käynnistyskelpoisesta levykuvasta ja 'c' käynnistää kiintolevylle asennetun käyttöjärjestelmän. 'none' pitää DOSBox-X:n sisäänrakennetun DOS-kehotteen. Tämä asetus lisättiin Chimera-ohjelmaa varten, ja BizHawk-elokuvat käyttävät 'none'-arvoa.",
 		"setting.cdrominsertiondelayms": "CD-ROMin lisäysviive (ms)",

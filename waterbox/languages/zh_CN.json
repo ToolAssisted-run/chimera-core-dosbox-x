@@ -70,6 +70,8 @@
 		"preset.1997_ibm_aptiva_2140.about": "Pentium II 处理器，233 MHz，96 MB 内存，带 8 MB 显存的 SVGA 显卡和 Sound Blaster 16 ViBRA。磁盘和光驱设置与安装 Windows 95 或 98 所需的一致。",
 		"preset.1999_ibm_thinkpad_240": "1999 IBM Thinkpad 240",
 		"preset.1999_ibm_thinkpad_240.about": "Pentium III 处理器，300 MHz，128 MB 内存，带 16 MB 显存的 S3 Trio64 显卡和 Sound Blaster 16 ViBRA。磁盘和光驱设置与安装 Windows 95 或 98 所需的一致。",
+		"setting.badsector": "弱软盘扇区",
+		"setting.badsector.about": "以分号分隔的十六进制 DRIVE:CYLINDER:HEAD:SECTOR:AH 条目列表（例如 0:26:0:1:10;0:27:0:1:10）。当 DOSBox-X 通过 INT 13h 读取匹配的软盘扇区时，会正常传输扇区数据并在清除进位标志的情况下报告给定的 AH 状态值，从而通过查找弱扇区或 ECC 校正扇区的防拷贝检查。留空则禁用，最多 255 个字符。",
 		"setting.bootdrive": "启动自",
 		"setting.bootdrive.about": "从某个驱动器启动机器，而不是显示 DOS 提示符。'a' 从可启动的软盘镜像启动，'c' 从安装在硬盘上的操作系统启动。'none' 保留 DOSBox-X 内置的 DOS 提示符。此设置是为 Chimera 添加的，BizHawk 录像使用 'none'。",
 		"setting.cdrominsertiondelayms": "光驱插入延迟（毫秒）",

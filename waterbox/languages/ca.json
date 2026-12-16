@@ -70,6 +70,8 @@
 		"preset.1997_ibm_aptiva_2140.about": "Un Pentium II a 233 MHz, 96 MB de memòria, vídeo SVGA amb 8 MB de memòria de vídeo i una Sound Blaster 16 ViBRA. La configuració del disc i del CD-ROM és la que espera una instal·lació de Windows 95 o 98.",
 		"preset.1999_ibm_thinkpad_240": "IBM Thinkpad 240 de 1999",
 		"preset.1999_ibm_thinkpad_240.about": "Un Pentium III a 300 MHz, 128 MB de memòria, una targeta de vídeo S3 Trio64 amb 16 MB de memòria de vídeo i una Sound Blaster 16 ViBRA. La configuració del disc i del CD-ROM és la que espera una instal·lació de Windows 95 o 98.",
+		"setting.badsector": "Sectors febles de disquet",
+		"setting.badsector.about": "Una llista separada per punt i coma d'entrades DRIVE:CYLINDER:HEAD:SECTOR:AH en hexadecimal (per exemple 0:26:0:1:10;0:27:0:1:10). Quan DOSBox-X llegeix un sector de disquet coincident mitjançant INT 13h, transfereix les dades del sector normalment i informa del valor d'estat AH indicat amb el carry net, perquè passin les comprovacions de protecció contra còpia que cerquen un sector feble o corregit per ECC. Buit ho desactiva, com a màxim 255 caràcters.",
 		"setting.bootdrive": "Arrencada des de",
 		"setting.bootdrive.about": "Inicia la màquina des d'una unitat en lloc de mostrar el símbol del sistema de DOS. «a» arrenca des d'una imatge de disquet d'arrencada i «c» arrenca un sistema operatiu instal·lat al disc dur. «none» manté el símbol de DOS integrat de DOSBox-X. Aquest paràmetre es va afegir per a Chimera, i les pel·lícules de BizHawk usen «none».",
 		"setting.cdrominsertiondelayms": "Retard d'inserció del CD-ROM (ms)",

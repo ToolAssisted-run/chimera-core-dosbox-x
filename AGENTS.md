@@ -135,8 +135,10 @@ against the package.
 - Commit messages: `type(scope): a sentence saying what is now true`, with
   the Chimera issue in parentheses when there is one, for example
   `fix(gate): ...` or `feat(mouse): ... (chimera#135)`. Types in use: feat,
-  fix, docs, test, ci, chore. The body says what was measured and ends with
-  the gate result.
+  fix, docs, test, ci, chore. The body opens with the two lines for users
+  (`For TASers: ...` and `Impact: <Update now|Worth updating|Minor|Internal>`),
+  then says what was measured and ends with the gate result. No
+  `Co-Authored-By`, assistant or session lines.
 - Problems with this core are reported in the chimera repository, not here.
 - Do not edit `.github/workflows` unless the task is the workflow.
 
