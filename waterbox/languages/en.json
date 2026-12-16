@@ -70,6 +70,8 @@
 		"preset.1997_ibm_aptiva_2140.about": "A Pentium II at 233 MHz, 96 MB of memory, SVGA video with 8 MB of video memory and a Sound Blaster 16 ViBRA. The disk and CD-ROM settings are the ones an installation of Windows 95 or 98 expects.",
 		"preset.1999_ibm_thinkpad_240": "1999 IBM Thinkpad 240",
 		"preset.1999_ibm_thinkpad_240.about": "A Pentium III at 300 MHz, 128 MB of memory, an S3 Trio64 video card with 16 MB of video memory and a Sound Blaster 16 ViBRA. The disk and CD-ROM settings are the ones an installation of Windows 95 or 98 expects.",
+		"setting.badsector": "Weak Floppy Sectors",
+		"setting.badsector.about": "A semicolon-separated list of DRIVE:CYLINDER:HEAD:SECTOR:AH entries in hexadecimal (for example 0:26:0:1:10;0:27:0:1:10). When DOSBox-X reads a matching floppy sector through INT 13h, it transfers the sector data normally and reports the given AH status value with carry clear, so copy-protection checks that look for a weak or ECC-corrected sector succeed. Empty disables it, at most 255 characters.",
 		"setting.bootdrive": "Boot From",
 		"setting.bootdrive.about": "Starts the machine from a drive instead of showing the DOS prompt. 'a' starts from a bootable floppy image and 'c' starts an operating system installed on the hard disk. 'none' keeps DOSBox-X's built-in DOS prompt. This setting was added for Chimera, and BizHawk movies use 'none'.",
 		"setting.cdrominsertiondelayms": "CD-ROM Insertion Delay (ms)",

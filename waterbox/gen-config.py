@@ -722,6 +722,17 @@ config = {
             "type": "bool", "default": False, "sync": True
         },
         {
+            "name": "badSector", "display": text("setting.badsector", "Weak Floppy Sectors"),
+            "description": text("setting.badsector.about", "A semicolon-separated list of DRIVE:CYLINDER:HEAD:SECTOR:AH "
+                "entries in hexadecimal (for example 0:26:0:1:10;0:27:0:1:10). "
+                "When DOSBox-X reads a matching floppy sector through INT 13h, "
+                "it transfers the sector data normally and reports the given "
+                "AH status value with carry clear, so copy-protection checks "
+                "that look for a weak or ECC-corrected sector succeed. Empty "
+                "disables it, at most 255 characters."),
+            "type": "string", "default": "", "sync": True
+        },
+        {
             "name": "cdromInsertionDelayMs", "display": text("setting.cdrominsertiondelayms", "CD-ROM Insertion Delay (ms)"),
             "description": text("setting.cdrominsertiondelayms.about", "How long the CD-ROM drive reports that it is empty after a "
                 "disc is changed, in milliseconds. This stands for the time "

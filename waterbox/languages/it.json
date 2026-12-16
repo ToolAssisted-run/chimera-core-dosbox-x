@@ -70,6 +70,8 @@
 		"preset.1997_ibm_aptiva_2140.about": "Un Pentium II a 233 MHz, 96 MB di memoria, video SVGA con 8 MB di memoria video e una Sound Blaster 16 ViBRA. Le impostazioni del disco e del CD-ROM sono quelle che si aspetta un'installazione di Windows 95 o 98.",
 		"preset.1999_ibm_thinkpad_240": "IBM Thinkpad 240 (1999)",
 		"preset.1999_ibm_thinkpad_240.about": "Un Pentium III a 300 MHz, 128 MB di memoria, una scheda video S3 Trio64 con 16 MB di memoria video e una Sound Blaster 16 ViBRA. Le impostazioni del disco e del CD-ROM sono quelle che si aspetta un'installazione di Windows 95 o 98.",
+		"setting.badsector": "Settori deboli del floppy",
+		"setting.badsector.about": "Un elenco separato da punto e virgola di voci DRIVE:CYLINDER:HEAD:SECTOR:AH in esadecimale (ad esempio 0:26:0:1:10;0:27:0:1:10). Quando DOSBox-X legge un settore floppy corrispondente tramite INT 13h, trasferisce normalmente i dati del settore e restituisce il valore di stato AH indicato con carry azzerato, superando i controlli anticopia che cercano un settore debole o corretto da ECC. Vuoto lo disattiva, al massimo 255 caratteri.",
 		"setting.bootdrive": "Avvia da",
 		"setting.bootdrive.about": "Avvia la macchina da un'unità invece di mostrare il prompt DOS. 'a' avvia da un'immagine di floppy disk avviabile e 'c' avvia un sistema operativo installato sul disco rigido. 'none' mantiene il prompt DOS integrato di DOSBox-X. Questa impostazione è stata aggiunta per Chimera, e i filmati di BizHawk usano 'none'.",
 		"setting.cdrominsertiondelayms": "Ritardo inserimento CD-ROM (ms)",

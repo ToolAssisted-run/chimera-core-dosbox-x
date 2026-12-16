@@ -70,6 +70,8 @@
 		"preset.1997_ibm_aptiva_2140.about": "Pentium II na 233 MHz, 96 MB paměti, grafika SVGA s 8 MB paměti grafiky a Sound Blaster 16 ViBRA. Nastavení disku a CD-ROM jsou ta, která očekává instalace Windows 95 nebo 98.",
 		"preset.1999_ibm_thinkpad_240": "1999 IBM Thinkpad 240",
 		"preset.1999_ibm_thinkpad_240.about": "Pentium III na 300 MHz, 128 MB paměti, grafická karta S3 Trio64 se 16 MB paměti grafiky a Sound Blaster 16 ViBRA. Nastavení disku a CD-ROM jsou ta, která očekává instalace Windows 95 nebo 98.",
+		"setting.badsector": "Slabé sektory diskety",
+		"setting.badsector.about": "Seznam položek DRIVE:CYLINDER:HEAD:SECTOR:AH v šestnáctkové soustavě oddělený středníkem (například 0:26:0:1:10;0:27:0:1:10). Když DOSBox-X čte odpovídající sektor diskety přes INT 13h, přenese data sektoru běžně a vrátí zadanou hodnotu stavu AH s vynulovaným příznakem přenosu, aby prošly kontroly ochrany proti kopírování hledající slabý nebo ECC opravený sektor. Prázdné funkci vypne, nejvýše 255 znaků.",
 		"setting.bootdrive": "Spustit z",
 		"setting.bootdrive.about": "Spustí stroj z jednotky místo zobrazení výzvy DOSu. 'a' spustí ze zaváděcího obrazu diskety a 'c' spustí operační systém nainstalovaný na pevném disku. 'none' ponechá vestavěnou výzvu DOSu emulátoru DOSBox-X. Toto nastavení bylo přidáno pro program Chimera a záznamy BizHawku používají 'none'.",
 		"setting.cdrominsertiondelayms": "Zpoždění vložení CD-ROM (ms)",

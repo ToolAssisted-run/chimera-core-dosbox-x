@@ -391,6 +391,12 @@ std::string dosdrv_compose_conf(const DosDrvMachine &m)
 	conf += "core = " + m.cpuCore + "\n";
 	conf += "\n[dosbox]\n";
 	conf += "machine = " + m.videoCardType + "\n";
+	if (!m.badSector.empty()) {
+		std::string clean;
+		for (char c : m.badSector)
+			if (c != '\r' && c != '\n') clean += c;
+		if (!clean.empty()) conf += "badsector = " + clean + "\n";
+	}
 
 	// ---- the rest of the machine the ten presets describe -------------------
 	conf += "\n[video]\n";
@@ -474,6 +480,7 @@ bool dosdrv_machine_setting(DosDrvMachine &m, const std::string &name, const std
 	if (name == "hardDriveDataRateLimit") return asInt(m.hardDriveDataRate);
 	if (name == "floppyDriveDataRateLimit") return asInt(m.floppyDriveDataRate);
 	if (name == "int13FakeIo") return asBool(m.int13FakeIo);
+	if (name == "badSector") { m.badSector = value; return true; }
 	if (name == "cdromInsertionDelayMs") return asInt(m.cdromInsertionDelayMs);
 	if (name == "pcSpeaker") { m.pcSpeaker = value; return true; }
 	if (name == "bootDrive") { m.bootDrive = value; return true; }

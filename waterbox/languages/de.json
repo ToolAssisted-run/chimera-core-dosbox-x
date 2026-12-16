@@ -70,6 +70,8 @@
 		"preset.1997_ibm_aptiva_2140.about": "Ein Pentium II mit 233 MHz, 96 MB Speicher, SVGA-Grafik mit 8 MB Grafikspeicher und eine Sound Blaster 16 ViBRA. Die Einstellungen für Festplatte und CD-ROM sind die, die eine Installation von Windows 95 oder 98 erwartet.",
 		"preset.1999_ibm_thinkpad_240": "1999 IBM Thinkpad 240",
 		"preset.1999_ibm_thinkpad_240.about": "Ein Pentium III mit 300 MHz, 128 MB Speicher, eine S3-Trio64-Grafikkarte mit 16 MB Grafikspeicher und eine Sound Blaster 16 ViBRA. Die Einstellungen für Festplatte und CD-ROM sind die, die eine Installation von Windows 95 oder 98 erwartet.",
+		"setting.badsector": "Schwache Diskettensektoren",
+		"setting.badsector.about": "Eine durch Semikolons getrennte Liste von DRIVE:CYLINDER:HEAD:SECTOR:AH-Einträgen in Hexadezimal (zum Beispiel 0:26:0:1:10;0:27:0:1:10). Liest DOSBox-X einen passenden Diskettensektor über INT 13h, überträgt es die Sektordaten normal und meldet den angegebenen AH-Statuswert mit gelöschtem Carry-Flag, damit Kopierschutzprüfungen auf schwache oder ECC-korrigierte Sektoren bestehen. Leer deaktiviert dies, höchstens 255 Zeichen.",
 		"setting.bootdrive": "Starten von",
 		"setting.bootdrive.about": "Startet das Gerät von einem Laufwerk, statt die DOS-Eingabeaufforderung zu zeigen. „a“ startet von einem startfähigen Diskettenabbild, „c“ startet ein auf der Festplatte installiertes Betriebssystem. „none“ behält die eingebaute DOS-Eingabeaufforderung von DOSBox-X. Diese Einstellung wurde für Chimera hinzugefügt, und BizHawk-Filme verwenden „none“.",
 		"setting.cdrominsertiondelayms": "CD-ROM-Einlegeverzögerung (ms)",

@@ -10,6 +10,9 @@ would otherwise read:
                 counts the reads until each of the four axis bits drops,
                 then writes the four counts to B800:0000. The sticks' analog
                 positions change the screen.
+  BADSTEST.COM  reads A: cylinder 0, head 0, sector 1 through INT 13h AH=02h
+                and writes AH, CF and whether the boot signature 55 AA arrived
+                to the IACA at 0000:04F0 and to B800:0000.
   MOUSETEST.COM INT 33h reset, then busy-loop: INT 33h AX=3 (buttons and
                 position), write BL/CL/DL to B800:0000. Mouse movement and
                 buttons change the screen.
@@ -333,11 +336,50 @@ JOYAXIS = bytes([
 ])
 assert len(JOYAXIS) == 0x46
 
+BADSTEST = bytes([
+    # retry (00h):
+    0xB8, 0x01, 0x02,              # mov ax, 0201h      (read 1 sector)
+    0xB9, 0x01, 0x00,              # mov cx, 0001h      (cyl 0, sector 1)
+    0xBA, 0x00, 0x00,              # mov dx, 0000h      (head 0, drive A:)
+    0xBB, 0x00, 0x02,              # mov bx, 0200h      (ES:BX = CS:0200h)
+    0xCD, 0x13,                    # int 13h
+    0x73, 0x05,                    # jnc ok_read (+5 -> 15h)
+    0x80, 0xFC, 0x06,              # cmp ah, 06h        (disk changed?)
+    0x74, 0xEB,                    # je retry (-21 -> 00h)
+    # ok_read (15h):
+    0x9C,                          # pushf
+    0x5A,                          # pop dx             (DL & 1 = CF)
+    0x88, 0xE3,                    # mov bl, ah         (BL = AH)
+    0x80, 0xE2, 0x01,              # and dl, 1          (DL = CF: 0 or 1)
+    0xB7, 0x00,                    # mov bh, 0          (BH = sig_ok: 0 or 1)
+    0x81, 0x3E, 0xFE, 0x03, 0x55, 0xAA,  # cmp word ptr ds:[03FEh], 0AA55h
+    0x75, 0x02,                    # jne +2
+    0xB7, 0x01,                    # mov bh, 1
+    # store BL (AH), DL (CF), BH (sig_ok) in IACA 0000:04F0h
+    0x31, 0xC0,                    # xor ax, ax
+    0x8E, 0xC0,                    # mov es, ax
+    0x26, 0x88, 0x1E, 0xF0, 0x04,  # mov es:[04F0h], bl
+    0x26, 0x88, 0x16, 0xF1, 0x04,  # mov es:[04F1h], dl
+    0x26, 0x88, 0x3E, 0xF2, 0x04,  # mov es:[04F2h], bh
+    # and on text screen B800:0000h so videoHash sees it
+    0xB8, 0x00, 0xB8,              # mov ax, 0B800h
+    0x8E, 0xC0,                    # mov es, ax
+    0xB4, 0x07,                    # mov ah, 07h
+    0x88, 0xD8,                    # mov al, bl
+    0x26, 0xA3, 0x00, 0x00,        # mov es:[0], ax
+    0x88, 0xD0,                    # mov al, dl
+    0x26, 0xA3, 0x02, 0x00,        # mov es:[2], ax
+    0x88, 0xF8,                    # mov al, bh
+    0x26, 0xA3, 0x04, 0x00,        # mov es:[4], ax
+    0xEB, 0xFE,                    # jmp $
+])
+
 os.makedirs(outdir, exist_ok=True)
 for name, data in (('JOYTEST.COM', JOYTEST), ('JOYAXIS.COM', JOYAXIS), ('MOUSETEST.COM', MOUSETEST),
                    ('VMWTEST.COM', VMWTEST), ('POSTEST.COM', POSTEST),
                    ('MODETEST.COM', MODETEST), ('MICKTEST.COM', MICKTEST),
                    ('MODEMICK.COM', MODEMICK), ('PORTTEST.COM', PORTTEST),
-                   ('PORTMICK.COM', PORTMICK), ('FPUXTEST.COM', FPUXTEST)):
+                   ('PORTMICK.COM', PORTMICK), ('FPUXTEST.COM', FPUXTEST),
+                   ('BADSTEST.COM', BADSTEST)):
     open(os.path.join(outdir, name), 'wb').write(data)
     print(f'{name}: {len(data)} bytes')

@@ -70,6 +70,8 @@
 		"preset.1997_ibm_aptiva_2140.about": "Pentium II 233 MHz-en, 96 MB memória, SVGA videó 8 MB videomemóriával és egy Sound Blaster 16 ViBRA. A lemez- és CD-ROM-beállítások azok, amelyeket a Windows 95 vagy 98 telepítése vár.",
 		"preset.1999_ibm_thinkpad_240": "1999 IBM Thinkpad 240",
 		"preset.1999_ibm_thinkpad_240.about": "Pentium III 300 MHz-en, 128 MB memória, S3 Trio64 videokártya 16 MB videomemóriával és egy Sound Blaster 16 ViBRA. A lemez- és CD-ROM-beállítások azok, amelyeket a Windows 95 vagy 98 telepítése vár.",
+		"setting.badsector": "Gyenge hajlékonylemez-szektorok",
+		"setting.badsector.about": "Pontosvesszővel elválasztott DRIVE:CYLINDER:HEAD:SECTOR:AH hexadecimális bejegyzések listája (például 0:26:0:1:10;0:27:0:1:10). Amikor a DOSBox-X az INT 13h megszakításon keresztül egyező hajlékonylemez-szektort olvas, a szektor adatait rendesen átviszi, és a megadott AH állapotértéket törölt átviteljelzővel jelenti, így a gyenge vagy ECC-javított szektort kereső másolásvédelmek átmennek. Üresen kikapcsolva, legfeljebb 255 karakter.",
 		"setting.bootdrive": "Indítás innen",
 		"setting.bootdrive.about": "Egy meghajtóról indítja a gépet a DOS-prompt helyett. Az „a” indulható lemezképről, a „c” a merevlemezre telepített operációs rendszerről indít. A „none” megtartja a DOSBox-X beépített DOS-promptját. Ez a beállítás a Chimera programhoz készült, a BizHawk movie-k pedig a „none”-t használják.",
 		"setting.cdrominsertiondelayms": "CD-ROM behelyezési késleltetés (ms)",

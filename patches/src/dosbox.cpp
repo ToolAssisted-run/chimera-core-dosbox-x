@@ -1661,6 +1661,10 @@ void DOSBOX_SetupConfigSections(void) {
     SDLNetInited = false;
 
     secprop=control->AddSection_prop("dosbox",&Null_Init);
+    Pstring = secprop->Add_string("badsector",Property::Changeable::OnlyAtStart,"");
+    Pstring->Set_help("Emulate weak or bad floppy sectors: a semicolon-separated list of\n"
+                      "DRIVE:CYLINDER:HEAD:SECTOR:AH in hex. A matching INT 13h read transfers\n"
+                      "the sector data normally and reports the given AH status value.");
     Pstring = secprop->Add_path("language",Property::Changeable::WhenIdle,"");
     Pstring->Set_help("Select a language file for DOSBox-X to use. Encoded with either UTF-8 or a DOS code page.\n"
                       "You can set code page either in the language file or with \"country\" setting in [config] section.");

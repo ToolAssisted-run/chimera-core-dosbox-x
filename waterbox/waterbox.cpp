@@ -309,6 +309,11 @@ ECL_EXPORT int Init(void)
 		num("hardDriveDataRateLimit", m.hardDriveDataRate);
 		num("floppyDriveDataRateLimit", m.floppyDriveDataRate);
 		flag("int13FakeIo", m.int13FakeIo);
+		{
+			char buf[256] = { 0 };
+			if (wbx_setting_str("badSector", buf, sizeof buf) > 0)
+				dosdrv_machine_setting(m, "badSector", buf);
+		}
 		num("cdromInsertionDelayMs", m.cdromInsertionDelayMs);
 		str("pcSpeaker");
 		str("bootDrive");

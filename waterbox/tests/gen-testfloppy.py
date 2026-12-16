@@ -8,7 +8,8 @@ usage: gen-testfloppy.py <out.img> <NAME.EXT> <content-string>
 import struct
 import sys
 
-out, name, content = sys.argv[1], sys.argv[2], sys.argv[3].encode()
+out, name = sys.argv[1], sys.argv[2]
+content = open(sys.argv[3][1:], 'rb').read() if sys.argv[3].startswith('@') else sys.argv[3].encode()
 assert len(content) <= 512 * 4, 'keep the test file small'
 
 SECTOR = 512

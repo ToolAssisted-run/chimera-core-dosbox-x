@@ -70,6 +70,8 @@
 		"preset.1997_ibm_aptiva_2140.about": "Un Pentium II la 233 MHz, 96 MB de memorie, video SVGA cu 8 MB de memorie video și un Sound Blaster 16 ViBRA. Setările discului și CD-ROM-ului sunt cele pe care le așteaptă o instalare de Windows 95 sau 98.",
 		"preset.1999_ibm_thinkpad_240": "IBM Thinkpad 240 din 1999",
 		"preset.1999_ibm_thinkpad_240.about": "Un Pentium III la 300 MHz, 128 MB de memorie, un card video S3 Trio64 cu 16 MB de memorie video și un Sound Blaster 16 ViBRA. Setările discului și CD-ROM-ului sunt cele pe care le așteaptă o instalare de Windows 95 sau 98.",
+		"setting.badsector": "Sectoare slabe de dischetă",
+		"setting.badsector.about": "O listă separată prin punct și virgulă de intrări DRIVE:CYLINDER:HEAD:SECTOR:AH în hexazecimal (de exemplu 0:26:0:1:10;0:27:0:1:10). Când DOSBox-X citește un sector de dischetă corespunzător prin INT 13h, transferă datele sectorului normal și raportează valoarea de stare AH dată cu carry șters, astfel încât verificările anticopiere care caută un sector slab sau corectat ECC reușesc. Gol o dezactivează, cel mult 255 de caractere.",
 		"setting.bootdrive": "Pornește de pe",
 		"setting.bootdrive.about": "Pornește mașina de pe o unitate, în loc să arate promptul DOS. „a” pornește de pe o imagine de dischetă bootabilă, iar „c” pornește un sistem de operare instalat pe discul dur. „none” păstrează promptul DOS încorporat al DOSBox-X. Această setare a fost adăugată pentru Chimera, iar filmele BizHawk folosesc „none”.",
 		"setting.cdrominsertiondelayms": "Întârzierea introducerii CD-ROM (ms)",

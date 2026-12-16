@@ -70,6 +70,8 @@
 		"preset.1997_ibm_aptiva_2140.about": "Pentium II 處理器，233 MHz，96 MB 記憶體，附 8 MB 顯示記憶體的 SVGA 視訊，以及 Sound Blaster 16 ViBRA。磁碟與光碟設定為 Windows 95 或 98 安裝程式所預期的設定。",
 		"preset.1999_ibm_thinkpad_240": "1999 IBM Thinkpad 240",
 		"preset.1999_ibm_thinkpad_240.about": "Pentium III 處理器，300 MHz，128 MB 記憶體，附 16 MB 顯示記憶體的 S3 Trio64 顯示卡，以及 Sound Blaster 16 ViBRA。磁碟與光碟設定為 Windows 95 或 98 安裝程式所預期的設定。",
+		"setting.badsector": "弱軟碟磁區",
+		"setting.badsector.about": "以分號分隔的十六進位 DRIVE:CYLINDER:HEAD:SECTOR:AH 項目清單（例如 0:26:0:1:10;0:27:0:1:10）。當 DOSBox-X 透過 INT 13h 讀取符合的軟碟磁區時，會正常傳輸磁區資料並在清除進位旗標的情況下回報指定的 AH 狀態值，以通過尋找弱磁區或 ECC 修正磁區的防拷貝檢查。留空則停用，最多 255 個字元。",
 		"setting.bootdrive": "開機來源",
 		"setting.bootdrive.about": "從磁碟機開機，而非顯示 DOS 提示字元。'a' 會從可開機的磁碟映像開機，'c' 則會啟動安裝在硬碟上的作業系統。'none' 保留 DOSBox-X 內建的 DOS 提示字元。此設定是為 Chimera 新增的，BizHawk 影片使用 'none'。",
 		"setting.cdrominsertiondelayms": "光碟插入延遲（毫秒）",

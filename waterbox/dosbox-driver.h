@@ -68,6 +68,7 @@ struct DosDrvMachine {
 	int32_t hardDriveDataRate = -1;         // conf [dos] hard drive data rate limit
 	int32_t floppyDriveDataRate = -1;       // conf [dos] floppy drive data rate limit
 	bool int13FakeIo = false;               // the five int13fake* keys, [ide, *] + [fdc, primary]
+	std::string badSector;                  // conf [dosbox] badsector: DRIVE:CYL:HEAD:SECT:AH[;...]
 	int32_t cdromInsertionDelayMs = 0;      // conf [ide, secondary] cd-rom insertion delay
 	// ---- the rest of the machine, which no preset moves --------------------
 	std::string pcSpeaker = "enabled";      // conf [speaker] pcspeaker

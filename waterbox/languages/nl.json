@@ -70,6 +70,8 @@
 		"preset.1997_ibm_aptiva_2140.about": "Een Pentium II op 233 MHz, 96 MB geheugen, SVGA-video met 8 MB videogeheugen en een Sound Blaster 16 ViBRA. De instellingen voor schijf en cd-rom zijn die welke een installatie van Windows 95 of 98 verwacht.",
 		"preset.1999_ibm_thinkpad_240": "1999 IBM Thinkpad 240",
 		"preset.1999_ibm_thinkpad_240.about": "Een Pentium III op 300 MHz, 128 MB geheugen, een S3 Trio64-videokaart met 16 MB videogeheugen en een Sound Blaster 16 ViBRA. De instellingen voor schijf en cd-rom zijn die welke een installatie van Windows 95 of 98 verwacht.",
+		"setting.badsector": "Zwakke diskettesectoren",
+		"setting.badsector.about": "Een door puntkomma's gescheiden lijst van DRIVE:CYLINDER:HEAD:SECTOR:AH-vermeldingen in hexadecimaal (bijvoorbeeld 0:26:0:1:10;0:27:0:1:10). Wanneer DOSBox-X een overeenkomstige diskettesector leest via INT 13h, draagt het de sectorgegevens normaal over en meldt het de opgegeven AH-statuswaarde met gewiste carry, zodat kopieerbeveiligingscontroles op zwakke of ECC-gecorrigeerde sectoren slagen. Leeg schakelt dit uit, maximaal 255 tekens.",
 		"setting.bootdrive": "Opstarten vanaf",
 		"setting.bootdrive.about": "Start de machine vanaf een station in plaats van de DOS-prompt te tonen. 'a' start vanaf een opstartbaar diskettebeeld en 'c' start een besturingssysteem dat op de harde schijf is geïnstalleerd. 'none' houdt de ingebouwde DOS-prompt van DOSBox-X aan. Deze instelling is voor Chimera toegevoegd, en BizHawk-films gebruiken 'none'.",
 		"setting.cdrominsertiondelayms": "Vertraging bij plaatsen cd-rom (ms)",

@@ -1420,3 +1420,30 @@ matters, and typing its name at the prompt moved that frame with the typing.
   the stick on the 1/32768 grid, matched the game's simulation as the TAS's
   model computed it after every step.
 
+## Weak floppy sectors (`badSector`, 2026-12-16)
+
+Asked for by Airborne Ranger (1988), whose copy protection reads sector 1 on
+floppy tracks 38 and 39 through `INT 13h AH=02h` and requires `AH=10h` (an
+ECC-corrected weak sector) with carry clear and the sector's bytes transferred.
+Plain sector images cannot represent weak sectors.
+
+- `patches/src/dosbox.cpp` adds `[dosbox] badsector` (a semicolon-separated list
+  of `DRIVE:CYLINDER:HEAD:SECTOR:AH` in hex, empty by default).
+- `patches/src/ints/bios_int13.cpp` checks `[dosbox] badsector` at the end of
+  `INT13_ReadSectors`: when `reg_dl`, `cylinder`, `reg_dh`, and `first_sector`
+  match an entry, the sector bytes are transferred as usual, carry remains
+  clear, and `reg_ah` is set to the configured `AH` value.
+- `badSector` (sync string, default `""`, up to 255 characters in
+  `waterbox.cpp`, stripped of CR/LF in `dosbox-driver.cpp`) flows through
+  `waterbox.config` into `[dosbox] badsector`.
+- Gate (`badSector`): `BADSTEST.COM` on a test floppy reads A: cylinder 0,
+  head 0, sector 1 with `badSector=0:0:0:1:10` and writes `AH`, `CF`, and
+  whether `55 AA` arrived to `0000:04F0` and `B800:0000`; `run-gate.sh` checks
+  `10:0:1`, native == sandbox == rerecord, and difference from `badSector` unset.
+- **Tested.** `./waterbox/run-gate.sh` passed all 37 legs including `PASS
+  badSector (INT 13h returned AH=10 CF=0 with sector data,
+  native==sandbox==rerecord)`; `waterbox/tests/run-frontend.sh` passed `5 ok, 0
+  failed`; `test-packages` passed `28/28` checks (`0 failed`). Negative control:
+  disabling the `badSector` setting read in `waterbox/waterbox.cpp` caused the
+  `badSector` gate leg to fail (`bsbox == bsoff` and `native != sandbox`).
+

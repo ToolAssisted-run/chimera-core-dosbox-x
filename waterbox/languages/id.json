@@ -70,6 +70,8 @@
 		"preset.1997_ibm_aptiva_2140.about": "Pentium II pada 233 MHz, memori 96 MB, video SVGA dengan memori video 8 MB, dan Sound Blaster 16 ViBRA. Pengaturan disk dan CD-ROM adalah yang diharapkan instalasi Windows 95 atau 98.",
 		"preset.1999_ibm_thinkpad_240": "IBM Thinkpad 240 (1999)",
 		"preset.1999_ibm_thinkpad_240.about": "Pentium III pada 300 MHz, memori 128 MB, kartu video S3 Trio64 dengan memori video 16 MB, dan Sound Blaster 16 ViBRA. Pengaturan disk dan CD-ROM adalah yang diharapkan instalasi Windows 95 atau 98.",
+		"setting.badsector": "Sektor Disket Lemah",
+		"setting.badsector.about": "Daftar entri DRIVE:CYLINDER:HEAD:SECTOR:AH dalam heksadesimal yang dipisahkan titik koma (misalnya 0:26:0:1:10;0:27:0:1:10). Saat DOSBox-X membaca sektor disket yang cocok melalui INT 13h, data sektor dikirim seperti biasa dan nilai status AH yang diberikan dilaporkan dengan carry bersih, sehingga pemeriksaan proteksi salin untuk sektor lemah atau terkoreksi ECC berhasil. Kosong menonaktifkannya, maksimal 255 karakter.",
 		"setting.bootdrive": "Mulai Dari",
 		"setting.bootdrive.about": "Memulai mesin dari sebuah drive, bukan menampilkan prompt DOS. 'a' memulai dari citra floppy yang bisa di-boot dan 'c' memulai sistem operasi yang terpasang di hard disk. 'none' mempertahankan prompt DOS bawaan DOSBox-X. Pengaturan ini ditambahkan untuk Chimera, dan movie BizHawk memakai 'none'.",
 		"setting.cdrominsertiondelayms": "Jeda Pemasangan CD-ROM (ms)",
