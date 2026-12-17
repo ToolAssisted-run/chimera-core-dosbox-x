@@ -30,6 +30,9 @@ would otherwise read:
                 x87 instruction run with CR0.TS set, and IRQ 13 for an
                 unmasked x87 divide by zero, in the IACA at 0000:04F0.
 
+  DPBTEST.COM   asks DOS INT 21h AH=1Ch for the media ID of A: and C: and
+                writes A_media and C_media to 0000:04F0..04F1 and B800:0000.
+
 usage: gen-testcom.py <out-dir>
 """
 import os
@@ -374,12 +377,37 @@ BADSTEST = bytes([
     0xEB, 0xFE,                    # jmp $
 ])
 
+DPBTEST = bytes([
+    0x31, 0xC0,                    # xor ax, ax
+    0x8E, 0xC0,                    # mov es, ax          (0000:04F0h)
+    0xB8, 0x00, 0x1C,              # mov ax, 1C00h
+    0xB2, 0x01,                    # mov dl, 01h         (A:)
+    0xCD, 0x21,                    # int 21h             -> DS:BX = &A_media
+    0x8A, 0x07,                    # mov al, [bx]
+    0x26, 0xA2, 0xF0, 0x04,        # mov es:[04F0h], al
+    0xB8, 0x00, 0x1C,              # mov ax, 1C00h
+    0xB2, 0x03,                    # mov dl, 03h         (C:)
+    0xCD, 0x21,                    # int 21h             -> DS:BX = &C_media
+    0x8A, 0x07,                    # mov al, [bx]
+    0x26, 0xA2, 0xF1, 0x04,        # mov es:[04F1h], al
+    0x26, 0x8A, 0x1E, 0xF0, 0x04,  # mov bl, es:[04F0h]
+    0x26, 0x8A, 0x3E, 0xF1, 0x04,  # mov bh, es:[04F1h]
+    0xB8, 0x00, 0xB8,              # mov ax, 0B800h
+    0x8E, 0xC0,                    # mov es, ax
+    0xB4, 0x07,                    # mov ah, 07h
+    0x88, 0xD8,                    # mov al, bl
+    0x26, 0xA3, 0x00, 0x00,        # mov es:[0], ax
+    0x88, 0xF8,                    # mov al, bh
+    0x26, 0xA3, 0x02, 0x00,        # mov es:[2], ax
+    0xEB, 0xFE,                    # jmp $
+])
+
 os.makedirs(outdir, exist_ok=True)
 for name, data in (('JOYTEST.COM', JOYTEST), ('JOYAXIS.COM', JOYAXIS), ('MOUSETEST.COM', MOUSETEST),
                    ('VMWTEST.COM', VMWTEST), ('POSTEST.COM', POSTEST),
                    ('MODETEST.COM', MODETEST), ('MICKTEST.COM', MICKTEST),
                    ('MODEMICK.COM', MODEMICK), ('PORTTEST.COM', PORTTEST),
                    ('PORTMICK.COM', PORTMICK), ('FPUXTEST.COM', FPUXTEST),
-                   ('BADSTEST.COM', BADSTEST)):
+                   ('BADSTEST.COM', BADSTEST), ('DPBTEST.COM', DPBTEST)):
     open(os.path.join(outdir, name), 'wb').write(data)
     print(f'{name}: {len(data)} bytes')

@@ -1332,14 +1332,13 @@ void swapInDrive(int drive, unsigned int position=0) {
 #if 0  /* FIX_ME: Disabled to swap CD by IMGSWAP command (Issue #4932). Revert this if any regression occurs */
     //if (drive>1||swapInDisksSpecificDrive!=drive) return;
 #endif
-    /* Chimera: the driver names the position itself (the swap buttons) */
-    swapPosition = position;
-    //  if (position<1) swapPosition++;
-    //  else swapPosition=position-1;
-    if(diskSwap[swapPosition] == NULL) swapPosition = 0;
+    /* Chimera: the driver passes 1-based position (0 means advance to next) */
+    if (position < 1) swapPosition++;
+    else swapPosition = position - 1;
+    if (swapPosition >= MAX_SWAPPABLE_DISKS || diskSwap[swapPosition] == NULL) swapPosition = 0;
     swapInDisks(drive);
     swapping_requested = true;
-    DriveManager::CycleDisks(drive, true, position);
+    DriveManager::CycleDisks(drive, true, false, position);
     /* Hack/feature: rescan all disks as well */
     LOG_MSG("Diskcaching reset for drive %c.", drive+'A');
     if (Drives[drive] != NULL) {

@@ -1447,3 +1447,22 @@ Plain sector images cannot represent weak sectors.
   disabling the `badSector` setting read in `waterbox/waterbox.cpp` caused the
   `badSector` gate leg to fail (`bsbox == bsoff` and `native != sandbox`).
 
+
+## Floppy swap DPB update and slot selection (`2026-12-17`)
+
+Swapping floppies of different capacities when a hard disk is mounted failed to
+update drive `A:`'s DOS Drive Parameter Block because `DriveManager::ChangeDisk`,
+`DriveManager::CycleDisks`, and `DriveManager::CycleAllCDs` in
+`patches/src/dos/drives.cpp` called `UpdateDPB(currentDrive)` instead of the
+target drive index (`drive`/`idrive`), leaving `A:` at the boot floppy's media
+ID (`0xF9` for 720 KB) while overwriting `C:`'s media byte. In addition,
+`swapInDrive` in `patches/src/ints/bios_disk.cpp` now decrements 1-based
+`position` for `swapPosition` and passes `rev=false` to
+`DriveManager::CycleDisks`.
+
+- Gate (`fdswap-dpb`): boots 720 KB + 360 KB + 3rd floppy + 21 MB C:, swaps to
+  slot 1 (`--swap-fd 100:1`), and runs `DPBTEST.COM` (`INT 21h AH=1Ch` for A:
+  and C:), asserting `fd:f8`, differential vs no-swap, and
+  `native == sandbox == rerecord`.
+- **Tested.** `./waterbox/run-gate.sh` passed all 38 legs including `PASS fdswap-dpb (720KB->360KB swap updated A: DPB to 0xFD and preserved C: 0xF8, native==sandbox==rerecord)`; `waterbox/tests/run-frontend.sh` passed `5 ok, 0 failed`. Negative control: reverting `UpdateDPB(drive)` to `UpdateDPB(currentDrive)` caused `fdswap-dpb` to fail with `A:C = f9:fd`.
+- **Tested.** `./waterbox/run-gate.sh` passed all 38 legs including `PASS fdswap-dpb (720KB->360KB swap updated A: DPB to 0xFD and preserved C: 0xF8, native==sandbox==rerecord)`; `waterbox/tests/run-frontend.sh` passed `5 ok, 0 failed`. Negative control: reverting `UpdateDPB(drive)` to `UpdateDPB(currentDrive)` caused `fdswap-dpb` to fail (`wanted A:C=fd:f8, got f9:f8`).
