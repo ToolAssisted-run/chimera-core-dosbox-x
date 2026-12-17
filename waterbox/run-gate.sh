@@ -605,6 +605,39 @@ else
 	echo "PASS badSector (INT 13h returned AH=10 CF=0 with sector data, native==sandbox==rerecord)"
 fi
 
+# ---- the floppy-swap DPB leg -----------------------------------------------
+# Swapping A: from a 720KB floppy (0xF9) to a 360KB floppy (0xFD) when C:
+# (21mb, 0xF8) is mounted: DriveManager::CycleDisks must call UpdateDPB(drive)
+# rather than UpdateDPB(currentDrive) (=2), and swapInDrive must pass false for
+# rev so slot index selects the requested disk even with 3+ floppies queued.
+# DPBTEST.COM asks INT 21h AH=1Ch for A: and C: and writes [A_media, C_media]
+# to 0000:04F0..04F1 and B800:0000.
+python3 "$here/tests/gen-testfloppy.py" --size 720 "$work/fd720.img" DPBTEST.COM "@$work/coms/DPBTEST.COM" >/dev/null
+python3 "$here/tests/gen-testfloppy.py" --size 360 "$work/fd360.img" DPBTEST.COM "@$work/coms/DPBTEST.COM" >/dev/null
+python3 "$here/tests/gen-testfloppy.py" "$work/fd3.img" HELLO3.TXT "THIRD FLOPPY" >/dev/null
+dpbcmd='a:\dpbtest
+'
+dpbnat="$(timeout 900 "$rn" --workdir "$work/dpb-n" --frames 450 --gate --formatted-hdd 21mb --rom "$work/fd720.img" --extra-file "rom2=$work/fd360.img" --extra-file "rom3=$work/fd3.img" --swap-fd 100:1 --type "$dpbcmd" --ram-slice 0x4F0 2 "$work/dpb.bin" 2>/dev/null | digests)"
+dpbnoswap="$(timeout 900 "$rn" --workdir "$work/dpb-n0" --frames 450 --gate --formatted-hdd 21mb --rom "$work/fd720.img" --extra-file "rom2=$work/fd360.img" --extra-file "rom3=$work/fd3.img" --type "$dpbcmd" 2>/dev/null | digests)"
+dpbbox="$(timeout 1200 "$rw" "$core" --frames 450 --formatted-hdd 21mb --rom "$work/fd720.img" --extra-file "rom2=$work/fd360.img" --extra-file "rom3=$work/fd3.img" --swap-fd 100:1 --type "$dpbcmd" 2>/dev/null | digests)"
+dpbrr="$(timeout 2400 "$rw" "$core" --frames 450 --formatted-hdd 21mb --rom "$work/fd720.img" --extra-file "rom2=$work/fd360.img" --extra-file "rom3=$work/fd3.img" --swap-fd 100:1 --type "$dpbcmd" --rerecord 2>/dev/null | digests)"
+dpbvals="$(python3 -c "import sys; b=open(sys.argv[1],'rb').read(); print(f'{b[0]:02x}:{b[1]:02x}')" "$work/dpb.bin" 2>/dev/null || true)"
+if [ -z "$dpbnat" ] || [ -z "$dpbbox" ]; then
+	echo "FAIL fdswap-dpb (a run produced no digests)"; fail=1
+elif [ "$dpbvals" != "fd:f8" ]; then
+	echo "FAIL fdswap-dpb (wanted A:C=fd:f8 after swap, got $dpbvals)"; fail=1
+elif [ "$dpbnat" = "$dpbnoswap" ]; then
+	echo "FAIL fdswap-dpb (swapping floppies changed nothing)"; fail=1
+elif [ "$dpbnat" != "$dpbbox" ]; then
+	echo "FAIL fdswap-dpb (native vs sandbox)"
+	echo "--- native"; echo "$dpbnat"; echo "--- sandbox"; echo "$dpbbox"; fail=1
+elif [ "$dpbbox" != "$dpbrr" ]; then
+	echo "FAIL fdswap-dpb (rerecord diverges)"
+	echo "--- plain"; echo "$dpbbox"; echo "--- rerecord"; echo "$dpbrr"; fail=1
+else
+	echo "PASS fdswap-dpb (720KB->360KB swap updated A: DPB to 0xFD and preserved C: 0xF8, native==sandbox==rerecord)"
+fi
+
 # WHERE THE CURSOR ACTUALLY IS, as a number, checked against a position worked
 # out without the core's help (issue #135 follow-up, 2026-09-22). Mouse Position
 # X/Y is a FRACTION of the guest's screen, 0..65535, and the driver resolves it
